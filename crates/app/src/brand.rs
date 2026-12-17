@@ -5,7 +5,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use gpui::{AnyElement, Image, ImageFormat, IntoElement, ParentElement, Styled, div, img};
+use gpui::{
+    AnyElement, Image, ImageFormat, IntoElement, ParentElement, Styled, StyledImage, div, img,
+};
 
 use crate::theme;
 
@@ -25,7 +27,12 @@ pub(crate) fn sidebar_mark() -> impl IntoElement {
         .flex_none()
         .ml(theme::s_4())
         .mr(theme::s_8())
-        .child(img(SMALL.clone()).size(theme::icon()))
+        // In one tone where the skin is: the mark's own colors are Arke's.
+        .child(
+            img(SMALL.clone())
+                .size(theme::icon())
+                .grayscale(theme::skin() == theme::Skin::Grid),
+        )
 }
 
 /// About page mark, shown next to the app name and version. 62 px: the drawing sits within its
@@ -33,6 +40,7 @@ pub(crate) fn sidebar_mark() -> impl IntoElement {
 /// looked smaller than before; 62 gives it the area it had (its box 88×73 of 96 against 93×84).
 pub(crate) fn about_mark() -> AnyElement {
     img(LARGE.clone())
+        .grayscale(theme::skin() == theme::Skin::Grid)
         .size(crate::theme::scaled_px(62.))
         .flex_none()
         .into_any_element()

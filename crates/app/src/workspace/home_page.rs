@@ -273,6 +273,11 @@ impl Workspace {
         }
     }
 
+    /// The Home page this tab shows.
+    pub(super) fn home_page_here(&self) -> Option<Entity<HomePage>> {
+        self.home_here().map(|home| home.view.clone())
+    }
+
     /// Esc during a drag: a favorite card being dragged on a Home page goes back with the others
     /// to where they were.
     pub(super) fn cancel_home_card_drags(&self, cx: &mut Context<Self>) {
@@ -337,6 +342,7 @@ impl Workspace {
                 let items = match of {
                     MenuOf::Place => self.tree_menu(path, 0, cx),
                     MenuOf::Favorite => self.folder_menu(path, MenuFor::HomeFavorite, cx),
+                    MenuOf::Node => self.map_menu(path, cx),
                     MenuOf::File => {
                         let settings = &SettingsStore::global(cx).read(cx).settings;
                         super::sidebar::file_menu(path, false, settings)
@@ -373,9 +379,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Middle or Ctrl+click: a new tab, in the background (Home stays) or in front.
+        // Middle or Ctrl+click, or a node of the map: a new tab, in the background (Home stays)
+        // or in front.
         if let HomeEvent::OpenInNewTab { path, activate } = event {
             self.open_child_tab(self.active, path.clone(), *activate, window, cx);
+            return;
+        }
+        if matches!(event, HomeEvent::OpenRecycleInNewTab) {
+            self.open_recycle(true, window, cx);
             return;
         }
         if self.home_opens_elsewhere(event, window, cx) {
@@ -393,6 +404,7 @@ impl Workspace {
             }
             HomeEvent::OpenRecycle => self.open_recycle(false, window, cx),
             HomeEvent::OpenInNewTab { .. }
+            | HomeEvent::OpenRecycleInNewTab
             | HomeEvent::Menu { .. }
             | HomeEvent::RenameFavorite(_)
             | HomeEvent::MoveFavorite { .. }
@@ -445,6 +457,7 @@ impl Workspace {
                 _ => return false,
             },
             HomeEvent::OpenRecycle
+            | HomeEvent::OpenRecycleInNewTab
             | HomeEvent::OpenInNewTab { .. }
             | HomeEvent::Menu { .. }
             | HomeEvent::RenameFavorite(_)

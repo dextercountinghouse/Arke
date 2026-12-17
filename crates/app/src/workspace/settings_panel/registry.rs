@@ -576,6 +576,18 @@ pub(super) static ROWS: &[Row] = &[
         &s.dark_shade
     ))),
     Row::new(
+        (P::Appearance, G::Colors, 25),
+        "skin",
+        "settings.skin",
+        appearance::skin,
+    )
+    .sub()
+    .words(&["look", "style", "grid", "flat", "minimal"])
+    .holds(plain!(skin, |s| label_of(
+        &appearance::skin_options(),
+        &s.skin
+    ))),
+    Row::new(
         (P::Appearance, G::Colors, 30),
         "accent",
         "settings.accent",

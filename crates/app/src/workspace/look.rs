@@ -18,7 +18,17 @@ pub(crate) fn chosen_accent(accent: crate::settings::Accent) -> Option<u32> {
     }
 }
 
+/// The skin `ARKE_SKIN` asks for (`arke` or `grid`), for trying one without changing settings.
+fn forced_skin() -> Option<theme::Skin> {
+    match std::env::var("ARKE_SKIN").ok()?.as_str() {
+        "arke" => Some(theme::Skin::Arke),
+        "grid" => Some(theme::Skin::Grid),
+        _ => None,
+    }
+}
+
 /// Applies light/dark mode and accent. Mode priority: ARKE_THEME, then settings, then system.
+/// The skin is ARKE_SKIN's, then the setting's.
 /// With Mica the window frame follows too, so Mica picks up the same color.
 pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let forced = std::env::var("ARKE_THEME")
@@ -30,6 +40,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
         });
     let look = SettingsStore::global(cx).read(cx).settings.clone();
     let accent = chosen_accent(look.accent);
+    // Before everything else: the skin decides which palettes the rest is worked out against.
+    theme::set_skin(forced_skin().unwrap_or(look.skin));
     // Before the accent and tint: they are worked out against the dark palette.
     theme::set_dark_gray(look.dark_shade == crate::settings::DarkShade::Gray);
     theme::set_sidebar_collapsed(look.sidebar_collapsed);

@@ -1143,7 +1143,7 @@ impl Explorer {
                     .flex_none()
                     .size(theme::icon_sm())
                     .text_color(if on {
-                        theme::signal()
+                        theme::chosen_text(theme::signal())
                     } else {
                         theme::text_muted()
                     }),

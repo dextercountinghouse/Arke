@@ -854,6 +854,18 @@ pub(crate) enum PageClosed {
     Stepped,
 }
 
+/// What [`Explorer::back_up`] did with the mouse's Back button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BackUp {
+    /// Nothing: the pane's history has something behind it (or the pane is pinned, or under a
+    /// page), so Back is the usual step back.
+    HasHistory,
+    /// It went up a folder.
+    WentUp,
+    /// Nothing, and nothing for Back to do either: a drive's root, with no folder above it.
+    AtTop,
+}
+
 struct PendingNav {
     generation: Gen,
     path: PathBuf,

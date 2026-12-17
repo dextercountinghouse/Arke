@@ -57,8 +57,53 @@ pub fn default_ui_font() -> gpui::SharedString {
         .unwrap_or_else(|| WINDOWS_UI_FONT.into())
 }
 
-/// The monospace font: the system's.
+/// The Grid skin's fonts, bundled with the app (`assets/fonts`, SIL Open Font License 1.1):
+/// Geist Mono for the interface. Geist is loaded with it, for a font picked in Settings and for
+/// running text a later pass may set in it.
+const GRID_MONO_FONT: &str = "Geist Mono";
+
+/// Whether the text system has the bundled fonts ([`set_skin_fonts`]).
+static SKIN_FONTS: AtomicBool = AtomicBool::new(false);
+
+/// The bundled font files, for the app to give the text system once at start.
+pub fn skin_font_files() -> Vec<std::borrow::Cow<'static, [u8]>> {
+    macro_rules! fonts {
+        ($($name:literal),* $(,)?) => {
+            vec![$(std::borrow::Cow::Borrowed(
+                include_bytes!(concat!("../assets/fonts/", $name)).as_slice(),
+            )),*]
+        };
+    }
+    fonts![
+        "Geist-Regular.ttf",
+        "Geist-Medium.ttf",
+        "Geist-SemiBold.ttf",
+        "Geist-Bold.ttf",
+        "GeistMono-Regular.ttf",
+        "GeistMono-Medium.ttf",
+        "GeistMono-SemiBold.ttf",
+    ]
+}
+
+/// Says whether the bundled fonts are loaded; until they are, the Grid skin keeps the system's.
+/// Returns whether that changed.
+pub fn set_skin_fonts(loaded: bool) -> bool {
+    let changed = SKIN_FONTS.swap(loaded, Ordering::Relaxed) != loaded;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
+fn grid_fonts() -> bool {
+    grid() && SKIN_FONTS.load(Ordering::Relaxed)
+}
+
+/// The monospace font: the skin's own in the Grid skin, otherwise the system's.
 pub fn mono_font() -> gpui::SharedString {
+    if grid_fonts() {
+        return GRID_MONO_FONT.into();
+    }
     SYSTEM_FONTS
         .read()
         .1
@@ -69,9 +114,58 @@ pub fn mono_font() -> gpui::SharedString {
 /// User-selected UI font (`None` if unchanged).
 static FONT: parking_lot::RwLock<Option<gpui::SharedString>> = parking_lot::RwLock::new(None);
 
-/// UI font.
+/// UI font: the one picked in Settings, else the skin's own, else the system's.
 pub(crate) fn ui_font() -> gpui::SharedString {
-    FONT.read().clone().unwrap_or_else(default_ui_font)
+    FONT.read().clone().unwrap_or_else(|| {
+        if grid_fonts() {
+            GRID_MONO_FONT.into()
+        } else {
+            default_ui_font()
+        }
+    })
+}
+
+/// A label's text as the skin letters it: in capitals in the Grid skin. For what names a part
+/// of the interface (a heading, a column, a button), never for a file's or a folder's name.
+pub fn label(text: impl Into<gpui::SharedString>) -> gpui::SharedString {
+    let text = text.into();
+    if grid() {
+        text.to_uppercase().into()
+    } else {
+        text
+    }
+}
+
+/// The font a label is drawn in at `weight`, for measuring one before layout: the element's own
+/// in Arke's skin, the Grid skin's monospace at its label weight.
+pub fn label_font_at(weight: FontWeight) -> gpui::Font {
+    if grid() {
+        gpui::Font {
+            family: mono_font(),
+            weight: FontWeight::MEDIUM,
+            ..ui_font_at(weight)
+        }
+    } else {
+        ui_font_at(weight)
+    }
+}
+
+/// The size a label is drawn at where the element's own is `own`: small in the Grid skin,
+/// whose capitals read larger than the same size in lower case.
+pub fn label_size(own: Pixels) -> Pixels {
+    if grid() { fs_11() } else { own }
+}
+
+/// Label lettering, set after the element's own size and weight: nothing in Arke's skin; in the
+/// Grid skin small monospace at one weight, for text that went through [`label`].
+pub fn type_label<E: gpui::Styled>(el: E) -> E {
+    if grid() {
+        el.font_family(mono_font())
+            .font_weight(FontWeight::MEDIUM)
+            .text_size(fs_11())
+    } else {
+        el
+    }
 }
 
 /// Sets the UI font (empty string means default). Returns whether it changed.
@@ -353,6 +447,9 @@ pub fn paper_gap() -> Pixels {
 /// The paper's corner radius. It shrinks with [`paper_gap`] so the paper's corner keeps close to
 /// the window's own (8 px) corner; a large radius in a thin gap looks loose.
 pub fn r_paper() -> Pixels {
+    if grid() {
+        return px(0.);
+    }
     by_room(6., 8., 12.)
 }
 
@@ -376,6 +473,9 @@ pub fn row_wash_inset() -> Pixels {
 /// Corner radius of a list row's highlight. A compact row's highlight (19 px) takes a smaller one
 /// so its sides keep some straight edge, as a standard row's do.
 pub fn r_row() -> Pixels {
+    if grid() {
+        return px(0.);
+    }
     by_room(6., 8., 8.)
 }
 
@@ -390,6 +490,9 @@ pub fn photo_gap() -> Pixels {
 /// Corner radius of a picture on the photo wall: small enough that a narrow gap still reads as a
 /// seam, not as rounded cards.
 pub fn r_photo() -> Pixels {
+    if grid() {
+        return px(0.);
+    }
     by_room(3., 4., 6.)
 }
 
@@ -533,14 +636,28 @@ scaled!(icon_sm, 12.);
 
 // --- Radii: outer - padding = inner ---
 
-// Controls up to 24 px (subtle buttons, small icon buttons, chips), badges, keycaps, thumbnails.
-scaled!(r_4, 4.);
-// Controls from 26 to 32 px (buttons, text boxes), rows, menu rows, cards.
-scaled!(r_8, 8.);
-// Floating surfaces: menus, dropdown lists, flyouts, dialogs, toasts.
-scaled!(r_12, 12.);
-/// Pills, progress bars.
-pub const R_FULL: Pixels = px(999.);
+/// A corner's radius: `base` px at 100%, at the current scale; none in the [`Skin::Grid`] skin,
+/// whose corners are square.
+fn corner(base: f32) -> Pixels {
+    if grid() { px(0.) } else { scaled_px(base) }
+}
+
+/// Controls up to 24 px (subtle buttons, small icon buttons, chips), badges, keycaps, thumbnails.
+pub fn r_4() -> Pixels {
+    corner(4.)
+}
+/// Controls from 26 to 32 px (buttons, text boxes), rows, menu rows, cards.
+pub fn r_8() -> Pixels {
+    corner(8.)
+}
+/// Floating surfaces: menus, dropdown lists, flyouts, dialogs, toasts.
+pub fn r_12() -> Pixels {
+    corner(12.)
+}
+/// Pills, progress bars: fully round, and square in a square skin.
+pub fn r_full() -> Pixels {
+    if grid() { px(0.) } else { px(999.) }
+}
 /// Line height (relative to the font size) for text in a box shorter than the default line
 /// (1.618): the rename box in a compact row. Still above the UI fonts' ascent plus descent
 /// (about 1.33 for Segoe UI and the CJK fallbacks), so nothing is cut off.
@@ -815,6 +932,159 @@ const GRAY_SHADE: DarkShade = DarkShade {
     selection: 0.13,
 };
 
+// --- Skin ---
+
+/// The look as a whole (the `skin` setting). A skin swaps the palettes and overrides the shape
+/// tokens (corners, shadows, the material); spacing, sizes and type roles are shared.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Skin {
+    /// Arke's own look.
+    #[default]
+    Arke,
+    /// A flat look in two tones: one ground for the frame and the paper, hairlines where Arke
+    /// has shadows, square corners, no translucent material, and ink where the accent was. Its
+    /// red is kept for what deletes and what went wrong.
+    Grid,
+}
+
+static GRID: AtomicBool = AtomicBool::new(false);
+
+/// Sets the skin. Returns whether it changed; every window repaints if so.
+pub fn set_skin(skin: Skin) -> bool {
+    let on = skin == Skin::Grid;
+    let changed = GRID.swap(on, Ordering::Relaxed) != on;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
+/// The skin in use.
+pub fn skin() -> Skin {
+    if grid() { Skin::Grid } else { Skin::Arke }
+}
+
+/// Whether the Grid skin is in use, for the few places that lay a page out differently in it
+/// (Home's node map); a color or a size comes from a token instead.
+pub fn grid() -> bool {
+    GRID.load(Ordering::Relaxed)
+}
+
+/// Grid, dark: a charcoal ground (never true black) under near-white ink. The frame and the
+/// paper share the ground, and so do floating layers, set off by their outline alone (one gray up,
+/// the label gray would read at under 4:1 in a menu). The opacities land the ink on the
+/// skin's grays over the ground (hover #1E1F22, selection and hairlines #303135); text and lines
+/// take the grays themselves ([`Grays`]). Contrast on the ground: muted 7.3, subtle 4.4 (the
+/// label gray as it is, a little under the 4.5 of Arke's own palettes).
+pub(crate) const GRID_DARK: Palette = Palette {
+    ground: hex(0x141517),
+    surface: hex(0x141517),
+    overlay: hex(0x141517),
+    ink: hex(0xf2f2f2),
+    // King's blue, the accent: the chosen control, a selected row's tint, a meter's fill.
+    signal: hex(0x8fb0d8),
+    // Vermilion: a mark beside something (3.7:1 on the ground, a graphic's contrast).
+    danger: hex(0xc8402e),
+    // No tinted fills: the error bar is the hover gray, and its icon carries the red.
+    danger_surface: hex(0x1e1f22),
+    // King's blue: in step.
+    synced: hex(0x8fb0d8),
+    // Golden green: ahead (a file only this side has).
+    diff_unique: hex(0x8e9b3b),
+    diff_changed: hex(0xc8402e),
+    on_signal: hex(0x141517),
+    veil: hex(0x000000),
+    frame_tint: 0.,
+    a_muted: 0.65,
+    a_subtle: 0.47,
+    a_disabled: 0.34,
+    a_line: 0.127,
+    a_line_strong: 0.34,
+    a_wash: 0.045,
+    a_wash_strong: 0.085,
+    a_signal_wash: 0.127,
+    a_fill_disabled: 0.127,
+    kind_l: 0.72,
+    // Place icons are drawn in the text color in this skin.
+    kind_c: 0.,
+};
+
+/// Grid, light: white under charcoal ink, with the same roles. Contrast on the ground: muted
+/// and subtle 6.2.
+pub(crate) const GRID_LIGHT: Palette = Palette {
+    ground: hex(0xffffff),
+    surface: hex(0xffffff),
+    overlay: hex(0xffffff),
+    ink: hex(0x141517),
+    signal: hex(0x3f6ea8),
+    danger: hex(0x9c2618),
+    danger_surface: hex(0xf2f2f2),
+    synced: hex(0x3f6ea8),
+    diff_unique: hex(0x7f8e20),
+    diff_changed: hex(0x9c2618),
+    on_signal: hex(0xffffff),
+    veil: hex(0x141517),
+    frame_tint: 0.,
+    a_muted: 0.68,
+    a_subtle: 0.68,
+    a_disabled: 0.39,
+    a_line: 0.15,
+    a_line_strong: 0.39,
+    a_wash: 0.055,
+    a_wash_strong: 0.10,
+    a_signal_wash: 0.15,
+    a_fill_disabled: 0.15,
+    kind_l: 0.50,
+    kind_c: 0.,
+};
+
+/// The Grid skin's grays for text and lines. Its palettes' ink at an opacity only comes close to
+/// them (the grays are a little cool), so these roles take the grays as they are.
+struct Grays {
+    muted: Rgba,
+    subtle: Rgba,
+    disabled: Rgba,
+    line: Rgba,
+    line_strong: Rgba,
+}
+
+const GRID_DARK_GRAYS: Grays = Grays {
+    muted: hex(0xa3a4ab),
+    subtle: hex(0x7a7c83),
+    disabled: hex(0x5f6168),
+    // A rule is the brand's hairline, there without weighing on the page; a control's outline
+    // is the mid gray, which a boundary you act on needs (3:1 on the ground).
+    line: hex(0x303135),
+    line_strong: hex(0x5f6168),
+};
+
+const GRID_LIGHT_GRAYS: Grays = Grays {
+    muted: hex(0x5f6168),
+    subtle: hex(0x5f6168),
+    disabled: hex(0xa3a4ab),
+    line: hex(0xdcdcd8),
+    line_strong: hex(0x7a7c83),
+};
+
+/// The Grid skin's grays for the theme showing, or `None` in Arke's own skin.
+fn grays() -> Option<&'static Grays> {
+    grid().then(|| {
+        if is_dark() {
+            &GRID_DARK_GRAYS
+        } else {
+            &GRID_LIGHT_GRAYS
+        }
+    })
+}
+
+/// The Grid skin's dark theme: its selection is the hairline gray, a step above the hover's.
+const GRID_SHADE: DarkShade = DarkShade {
+    mica_paper: 0x0014_1517,
+    frame_over_mica: 1.,
+    selection: 0.127,
+};
+
 static IS_DARK: AtomicBool = AtomicBool::new(false);
 /// The dark theme uses the gray shade ([`GRAY`]) instead of the near-black one ([`DARK`]).
 static DARK_GRAY: AtomicBool = AtomicBool::new(false);
@@ -988,6 +1258,10 @@ fn wash_strength(signal: Rgba, palette: &Palette) -> f32 {
 
 /// Custom accent for the current theme (`None` if not set). `which`: 0 is the signal, 1 the text on it.
 fn accent(which: usize) -> Option<Rgba> {
+    // The Grid skin's accent is its palette's own (King's blue), whatever Settings picked.
+    if grid() {
+        return None;
+    }
     let slot = if is_dark() { 2 } else { 0 } + which;
     let value = ACCENT[slot].load(Ordering::Relaxed);
     (value != NO_ACCENT).then(|| hex(value))
@@ -1037,7 +1311,8 @@ pub fn set_mica(on: bool) {
 
 /// Whether a translucent background (Mica, Mica Alt or Acrylic) is on.
 pub fn mica() -> bool {
-    MICA.load(Ordering::Relaxed)
+    // The Grid skin is opaque.
+    MICA.load(Ordering::Relaxed) && !grid()
 }
 
 /// The material behind the translucent surfaces is Acrylic, which shows the windows behind and
@@ -1230,6 +1505,9 @@ fn tint_like(color: Rgba, base: Rgba, max_chroma: f32) -> Rgba {
 
 /// Tinted paper (`which`: 0 is surface, 2 the Mica paper base), or `None` if untinted.
 fn paper_tint(which: usize) -> Option<Rgba> {
+    if grid() {
+        return None;
+    }
     let value = PAPER_TINT[which + usize::from(is_dark())].load(Ordering::Relaxed);
     (value != NO_ACCENT).then(|| hex(value))
 }
@@ -1248,7 +1526,8 @@ pub fn set_frame_paper(on: bool) -> bool {
 
 /// Whether the frame is drawn in the paper's color ([`set_frame_paper`]).
 pub fn frame_is_paper() -> bool {
-    FRAME_PAPER.load(Ordering::Relaxed)
+    // The Grid skin's frame and paper are one ground.
+    FRAME_PAPER.load(Ordering::Relaxed) || grid()
 }
 
 /// Draws the light theme's paper in opaque white instead of its near-white over the material;
@@ -1263,13 +1542,13 @@ pub fn set_white_paper(on: bool) -> bool {
 
 /// The paper is opaque white now: [`set_white_paper`] in the light theme.
 fn white_paper() -> bool {
-    !is_dark() && WHITE_PAPER.load(Ordering::Relaxed)
+    !is_dark() && !grid() && WHITE_PAPER.load(Ordering::Relaxed)
 }
 
 /// Window ground, tinted when a background tint is set.
 fn ground() -> Rgba {
     let value = TINT[usize::from(is_dark())].load(Ordering::Relaxed);
-    if value == NO_ACCENT {
+    if value == NO_ACCENT || grid() {
         p().ground
     } else {
         hex(value)
@@ -1277,7 +1556,7 @@ fn ground() -> Rgba {
 }
 
 fn tinted() -> bool {
-    TINT[usize::from(is_dark())].load(Ordering::Relaxed) != NO_ACCENT
+    !grid() && TINT[usize::from(is_dark())].load(Ordering::Relaxed) != NO_ACCENT
 }
 
 /// Switches theme to follow the system light/dark mode. Windows must repaint afterwards.
@@ -1303,7 +1582,9 @@ pub fn set_dark_gray(gray: bool) -> bool {
 }
 
 fn dark_palette() -> &'static Palette {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if grid() {
+        &GRID_DARK
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY
     } else {
         &DARK
@@ -1311,7 +1592,9 @@ fn dark_palette() -> &'static Palette {
 }
 
 fn dark_shade() -> &'static DarkShade {
-    if DARK_GRAY.load(Ordering::Relaxed) {
+    if grid() {
+        &GRID_SHADE
+    } else if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY_SHADE
     } else {
         &BLACK_SHADE
@@ -1319,7 +1602,13 @@ fn dark_shade() -> &'static DarkShade {
 }
 
 fn p() -> &'static Palette {
-    if is_dark() { dark_palette() } else { &LIGHT }
+    if is_dark() {
+        dark_palette()
+    } else if grid() {
+        &GRID_LIGHT
+    } else {
+        &LIGHT
+    }
 }
 
 const fn alpha(c: Rgba, a: f32) -> Rgba {
@@ -1389,6 +1678,11 @@ pub fn frame_solid() -> Rgba {
 /// the frame, so the active tab hardly stood out from the others (#1150): it is lifted a little
 /// toward the ink ([`HERE_LIFT_DARK`]), about as far as the selection is from the paper.
 pub fn here_fill() -> Rgba {
+    // The chosen one of the tabs and of the places is solid in the Grid skin, with its text and
+    // icons in `chosen_text`.
+    if grid() {
+        return signal();
+    }
     if frame_is_paper() {
         return selection();
     }
@@ -1409,6 +1703,9 @@ const HERE_LIFT_DARK: f32 = 0.07;
 /// The edge of [`here_fill`]: the hairline in the light theme; a little stronger in the dark one
 /// (12% ink, the hairline's 8%), so the active tab's outline shows on the dark frame (#1150).
 pub fn here_line() -> Rgba {
+    if grid() {
+        return signal();
+    }
     if is_dark() {
         alpha(p().ink, 0.12)
     } else {
@@ -1474,6 +1771,10 @@ pub fn preview_sheet<E: gpui::Styled>(element: E) -> E {
 
 /// The fill of a card (a group of settings, a panel) on the paper.
 pub fn card() -> Rgba {
+    // The Grid skin's cards are their hairline, on the ground.
+    if grid() {
+        return clear();
+    }
     if is_dark() {
         alpha(hex(0xffffff), 0.045)
     } else {
@@ -1487,7 +1788,7 @@ pub fn surface() -> Rgba {
 /// Overlays: menus, tooltips, dialogs. In the dark theme they take the background tint, when one
 /// is set, like the sidebar (#798); the light theme's stay white.
 pub fn overlay() -> Rgba {
-    if is_dark() {
+    if is_dark() && !grid() {
         let value = OVERLAY_TINT.load(Ordering::Relaxed);
         if value != NO_ACCENT {
             return hex(value);
@@ -1584,10 +1885,16 @@ pub fn dark_text() -> Rgba {
 }
 /// Secondary (>= 7:1): dates, types, sizes.
 pub fn text_muted() -> Rgba {
+    if let Some(grays) = grays() {
+        return grays.muted;
+    }
     alpha(p().ink, p().a_muted)
 }
 /// Tertiary (>= 4.5:1): column headers, captions and hints, shortcut hints, empty states' icons.
 pub fn text_subtle() -> Rgba {
+    if let Some(grays) = grays() {
+        return grays.subtle;
+    }
     alpha(p().ink, p().a_subtle)
 }
 /// Tertiary text on floating surfaces (Quick Look's details line and key hints): the dark
@@ -1604,6 +1911,9 @@ const RAISED_LIFT: f32 = 0.05;
 /// subtle and quiet buttons, icon buttons, menu rows). On a filled control it is
 /// [`text_on_disabled`].
 pub fn text_disabled() -> Rgba {
+    if let Some(grays) = grays() {
+        return grays.disabled;
+    }
     alpha(p().ink, p().a_disabled)
 }
 pub(crate) fn placeholder() -> Hsla {
@@ -1614,11 +1924,17 @@ pub(crate) fn placeholder() -> Hsla {
 
 /// Hairlines: dividers and borders.
 pub fn line() -> Rgba {
+    if let Some(grays) = grays() {
+        return grays.line;
+    }
     alpha(p().ink, p().a_line)
 }
 /// Lines that must be seen: an outlined button's edge, an unchecked check box. A text box's edge
 /// is the hairline [`line`] at rest and [`signal_line`] while it has the focus.
 pub fn line_strong() -> Rgba {
+    if let Some(grays) = grays() {
+        return grays.line_strong;
+    }
     alpha(p().ink, p().a_line_strong)
 }
 /// Under the pointer: outlined and quiet buttons, quiet icon buttons, menu and list rows, a toggle
@@ -1642,7 +1958,7 @@ pub fn signal() -> Rgba {
 /// Selected row.
 pub fn signal_wash() -> Rgba {
     let value = ACCENT_WASH[usize::from(is_dark())].load(Ordering::Relaxed);
-    let strength = if value == NO_ACCENT {
+    let strength = if value == NO_ACCENT || grid() {
         p().a_signal_wash
     } else {
         f32::from_bits(value)
@@ -1687,6 +2003,51 @@ pub fn text_selection() -> Rgba {
 /// Text on the signal color.
 pub fn on_signal() -> Rgba {
     accent(1).unwrap_or_else(|| p().on_signal)
+}
+/// The outline a quiet control wears at rest (a toolbar's text button, a tab that isn't the
+/// current one): none in Arke's skin, the strong line in the Grid skin, where a control is an
+/// outlined box.
+pub fn quiet_outline() -> Option<Rgba> {
+    grid().then(line_strong)
+}
+/// The fill and line of a field at rest (the search box, the path bar). Arke's: a light wash,
+/// whose line shows only once something is `typed`. Grid's: an outlined box on the ground.
+pub fn field_rest(typed: bool) -> (Rgba, Rgba) {
+    match (grid(), typed) {
+        (true, true) => (clear(), text_muted()),
+        (true, false) => (clear(), line_strong()),
+        (false, true) => (wash(), line_strong()),
+        (false, false) => (wash(), clear()),
+    }
+}
+/// The track of a meter (a drive's usage bar) and the outline around it: `own` with none in
+/// Arke's skin; in Grid an outlined box, empty where the meter is.
+pub fn meter_track(own: Rgba) -> (Rgba, Option<Rgba>) {
+    if grid() {
+        (clear(), Some(line_strong()))
+    } else {
+        (own, None)
+    }
+}
+/// Whether the chosen one of a set of controls (the current tab, the place you are in, a
+/// segment or a toggle that is on) is a solid fill with its content inverted, as in the Grid
+/// skin, rather than the control's own quiet fill. Selected files are not controls: they keep
+/// the selection's fill in every skin.
+pub fn chosen_is_solid() -> bool {
+    grid()
+}
+/// The fill of the chosen one of a set of controls: `own` in Arke's skin, solid ink in Grid.
+pub fn chosen_fill(own: Rgba) -> Rgba {
+    if grid() { signal() } else { own }
+}
+/// Text and icons on [`chosen_fill`]: `own` in Arke's skin, the ground's color in Grid.
+pub fn chosen_text(own: Rgba) -> Rgba {
+    if grid() { on_signal() } else { own }
+}
+/// Text and icons on the danger color. Arke's is the signal's; in the Grid skin the signal is
+/// ink, whose text is the ground, so the red takes white.
+pub fn on_danger() -> Rgba {
+    if grid() { hex(0xffffff) } else { on_signal() }
 }
 /// Only for destructive actions and errors, always paired with an icon.
 pub fn danger() -> Rgba {
@@ -1812,7 +2173,8 @@ pub fn focus_ring() -> Vec<BoxShadow> {
         color: text().into(),
         offset: point(px(0.), px(0.)),
         blur_radius: px(0.),
-        spread_radius: px(2.),
+        // The Grid skin's lines are all 1 px.
+        spread_radius: px(if grid() { 1. } else { 2. }),
         inset: true,
     }]
 }
@@ -1868,6 +2230,12 @@ fn light_edge(opacity: f32, sigma: f32) -> BoxShadow {
     drop_shadow(alpha(p().veil, opacity), 0., sigma)
 }
 
+/// The Grid skin's edge of anything floating (menus, tooltips, dialogs, toasts): one line in the
+/// strong gray and no shadow. The paper's own edge is the fainter hairline ([`elev_2`]).
+fn grid_edge() -> Vec<BoxShadow> {
+    vec![hairline(line_strong())]
+}
+
 /// Cards: a single hairline border.
 pub fn elev_1() -> Vec<BoxShadow> {
     vec![hairline(line())]
@@ -1885,6 +2253,9 @@ pub fn elev_1() -> Vec<BoxShadow> {
 /// of the sheet (#1147): under the translucent paper only part of the shadow shows, so it
 /// was darker just outside the sheet's edge than under it.
 pub fn elev_2() -> Vec<BoxShadow> {
+    if grid() {
+        return vec![hairline(line())];
+    }
     let drop = drop_shadow(
         alpha(p().veil, if is_dark() { 0.18 } else { 0.06 }),
         4.,
@@ -1900,6 +2271,9 @@ pub fn elev_2() -> Vec<BoxShadow> {
 /// faint edge and a short, soft shadow, so the tip floats without weighing on what it explains.
 /// The light theme's edge is the lightest of the floating ones (12%, sigma 1.5).
 pub fn elev_tooltip() -> Vec<BoxShadow> {
+    if grid() {
+        return grid_edge();
+    }
     let drop = drop_shadow(alpha(p().veil, if is_dark() { 0.22 } else { 0.08 }), 2., 8.);
     if is_dark() {
         vec![inner_hairline(alpha(p().ink, 0.08)), drop]
@@ -1920,6 +2294,9 @@ pub fn elev_tooltip() -> Vec<BoxShadow> {
 /// so the layers there add up to about the old drop's darkness in the dark theme (36%); the light
 /// drop is a little lighter than before (was 10%) so the card darkens by only about 2% more.
 pub fn elev_float() -> Vec<BoxShadow> {
+    if grid() {
+        return grid_edge();
+    }
     if is_dark() {
         vec![
             drop_shadow(alpha(p().veil, 0.22), 1., 2.),
@@ -1947,6 +2324,9 @@ const MENU_EDGE: f32 = 0.10;
 /// theme's edge is a [`light_edge`] (16%, sigma 1.5), between a tooltip's and a dialog's, under one
 /// drop (12%, 3 px down, sigma 10).
 pub fn elev_menu() -> Vec<BoxShadow> {
+    if grid() {
+        return grid_edge();
+    }
     if is_dark() {
         vec![
             drop_shadow(alpha(p().veil, 0.22), 1., 2.),
@@ -1974,6 +2354,9 @@ pub fn elev_menu() -> Vec<BoxShadow> {
 /// than the paper at the sides and 11% at the top, fading by 3 to 4% a pixel, where the hairline
 /// was 17% next to a 7% shadow.
 pub fn elev_3() -> Vec<BoxShadow> {
+    if grid() {
+        return grid_edge();
+    }
     if is_dark() {
         vec![
             drop_shadow(alpha(p().veil, 0.35), 1., 3.),
@@ -1994,6 +2377,9 @@ pub fn elev_3() -> Vec<BoxShadow> {
 /// segment reads as a raised pill; the dark theme darkens instead of lightening, because the
 /// thumb there is the overlay gray.
 pub fn segment_track() -> Rgba {
+    if grid() {
+        return wash();
+    }
     if is_dark() {
         alpha(hex(0x000000), 0.22)
     } else {
@@ -2002,10 +2388,17 @@ pub fn segment_track() -> Rgba {
 }
 /// The selected segment: white in the light theme, the overlay gray in the dark one.
 pub fn segment_thumb() -> Rgba {
+    // The Grid skin's chosen segment is filled like a selection, not raised.
+    if grid() {
+        return selection();
+    }
     p().overlay
 }
 /// The selected segment's lift: a hairline and a 1 px soft shadow.
 pub fn elev_thumb() -> Vec<BoxShadow> {
+    if grid() {
+        return grid_edge();
+    }
     vec![
         hairline(line()),
         drop_shadow(alpha(p().veil, if is_dark() { 0.3 } else { 0.08 }), 1., 2.),
@@ -2017,6 +2410,10 @@ pub fn elev_thumb() -> Vec<BoxShadow> {
 /// Two-tone folder colors (same in both themes).
 pub fn folder_colors() -> (Rgba, Rgba) {
     static C: OnceLock<(Rgba, Rgba)> = OnceLock::new();
+    // The Grid skin's folders are two of its grays.
+    if grid() {
+        return (hex(0x7a7c83), hex(0xa3a4ab));
+    }
     *C.get_or_init(|| (oklch(0.74, 0.14, 75.), oklch(0.85, 0.14, 87.)))
 }
 
@@ -2025,6 +2422,9 @@ pub fn folder_colors() -> (Rgba, Rgba) {
 /// top edge of the front flap.
 pub fn folder_depth_colors() -> (Rgba, Rgba, Rgba) {
     static C: OnceLock<(Rgba, Rgba, Rgba)> = OnceLock::new();
+    if grid() {
+        return (hex(0x7a7c83), page_colors().0, hex(0xf2f2f2));
+    }
     *C.get_or_init(|| {
         (
             oklch(0.72, 0.14, 72.),
@@ -2039,6 +2439,10 @@ pub fn folder_depth_colors() -> (Rgba, Rgba, Rgba) {
 /// theme's fixed lightness and chroma with one hue per place, so no place shouts; devices are a
 /// muted steel. The fill is the line color, translucent, so it follows the surface under it.
 pub fn place_tint(icon: Icon) -> Option<(Rgba, Rgba)> {
+    // In the Grid skin every place icon is drawn in the text color.
+    if grid() {
+        return None;
+    }
     place_tint_in(icon, p(), is_dark())
 }
 
@@ -2059,6 +2463,10 @@ const FOLDER_GLYPH_L: f32 = 0.5;
 pub fn folder_glyph_color(icon: Icon) -> Option<Rgba> {
     icon.folder_glyph()?;
     let (hue, chroma) = place_hue(icon)?;
+    // On the Grid skin's gray folder: the charcoal.
+    if grid() {
+        return Some(hex(0x141517));
+    }
     Some(in_gamut(FOLDER_GLYPH_L, LIGHT.kind_c * chroma, hue))
 }
 
@@ -2198,6 +2606,160 @@ mod tests {
         assert_eq!(r_12() - menu_inset(), r_8());
         assert_eq!(s_8() + dialog_gap(), dialog_pad());
         assert!(dialog_w() < dialog_w_wide());
+    }
+
+    /// The Grid skin is flat: square corners, one line and no shadow around anything raised or
+    /// floating, no material, one ground under the frame and the paper, and ink where the accent
+    /// was, whatever accent is chosen. Arke's own skin comes back as it was.
+    #[test]
+    fn grid_skin_is_flat_and_inked() {
+        set_accent(Some(0x0078d4));
+        MICA.store(true, Ordering::Relaxed);
+        let rounded = r_8();
+        assert!(set_skin(Skin::Grid));
+        assert_eq!(skin(), Skin::Grid);
+        for dark in [false, true] {
+            set_dark(dark);
+            for radius in [
+                r_4(),
+                r_8(),
+                r_12(),
+                r_paper(),
+                r_row(),
+                r_photo(),
+                r_full(),
+            ] {
+                assert_eq!(radius, px(0.), "dark={dark}");
+            }
+            // A control is an outlined box, and the chosen one a solid fill with its content
+            // in the ground's color.
+            assert_eq!(quiet_outline(), Some(line_strong()));
+            assert_eq!(field_rest(false), (clear(), line_strong()));
+            assert_eq!(field_rest(true), (clear(), text_muted()));
+            assert_eq!(meter_track(wash()), (clear(), Some(line_strong())));
+            assert_eq!(here_fill(), signal());
+            assert_eq!(chosen_fill(wash()), signal());
+            assert_eq!(chosen_text(text()), surface());
+            // Labels are small capitals in the skin's monospace; names keep their own letters.
+            assert_eq!(label("New folder").as_ref(), "NEW FOLDER");
+            assert_eq!(label_size(fs_14()), fs_11());
+            assert_eq!(label_font_at(FW_STRONG).weight, FontWeight::MEDIUM);
+            let levels = [
+                elev_1(),
+                elev_2(),
+                elev_tooltip(),
+                elev_menu(),
+                elev_float(),
+                elev_3(),
+                elev_thumb(),
+            ];
+            for shadows in &levels {
+                assert_eq!(shadows.len(), 1, "dark={dark}: one edge");
+                let edge = &shadows[0];
+                assert!(!edge.inset && edge.blur_radius == px(0.), "dark={dark}");
+                assert_eq!(edge.spread_radius, px(1.), "dark={dark}: a 1 px line");
+            }
+            assert!(!mica(), "dark={dark}: opaque");
+            assert_eq!(frame(), paper(), "dark={dark}: one ground");
+            assert_eq!(frame().a, 1., "dark={dark}");
+            assert_ne!(
+                signal(),
+                text(),
+                "dark={dark}: the accent is the skin's own"
+            );
+            assert_eq!(pack(signal()), if dark { 0x008f_b0d8 } else { 0x003f_6ea8 });
+            assert_eq!(usage_fill(0.5), signal(), "dark={dark}");
+            assert_eq!(usage_fill(0.95), danger(), "dark={dark}");
+            // With its fonts loaded the interface is set in the one monospace.
+            set_skin_fonts(true);
+            assert_eq!(ui_font().as_ref(), GRID_MONO_FONT, "dark={dark}");
+            assert_eq!(ui_font(), mono_font(), "dark={dark}: one face");
+            set_skin_fonts(false);
+            assert_eq!(on_signal(), surface(), "dark={dark}");
+            assert_eq!(place_tint(Icon::KfDesktop), None, "dark={dark}");
+        }
+        set_dark(true);
+        assert_eq!(pack(surface()), 0x0014_1517);
+        assert_eq!(pack(overlay()), 0x0014_1517);
+        assert_eq!(pack(text()), 0x00f2_f2f2);
+        assert_eq!(pack(text_muted()), 0x00a3_a4ab);
+        assert_eq!(pack(text_subtle()), 0x007a_7c83);
+        assert_eq!(pack(line()), 0x0030_3135);
+        assert_eq!(pack(line_strong()), 0x005f_6168);
+        assert_eq!(pack(danger()), 0x00c8_402e);
+        // Hover and selection land on the skin's grays, within a level of rounding.
+        let near = |color: Rgba, want: u32| {
+            let got = pack(mix(surface(), Rgba { a: 1., ..color }, color.a));
+            (0..3).all(|i| ((got >> (8 * i)) & 0xff).abs_diff((want >> (8 * i)) & 0xff) <= 3)
+        };
+        assert!(near(wash(), 0x001e_1f22), "hover is #1E1F22");
+        assert!(
+            near(signal_wash(), 0x0024_2930),
+            "selection is the ground tinted blue"
+        );
+        assert_eq!(pack(diff_unique()), 0x008e_9b3b);
+        set_dark(false);
+        assert_eq!(pack(surface()), 0x00ff_ffff);
+        assert_eq!(pack(text()), 0x0014_1517);
+        assert_eq!(pack(line()), 0x00dc_dcd8);
+        assert_eq!(pack(line_strong()), 0x007a_7c83);
+        assert_eq!(pack(danger()), 0x009c_2618);
+
+        assert!(set_skin(Skin::Arke));
+        assert_eq!(r_8(), rounded);
+        assert!(r_full() > px(100.));
+        assert_eq!(label("New folder").as_ref(), "New folder");
+        assert_eq!(quiet_outline(), None);
+        assert_eq!(field_rest(false), (wash(), clear()));
+        assert_eq!(meter_track(wash()), (wash(), None));
+        assert_eq!(chosen_text(text()), text());
+        assert_eq!(label_size(fs_14()), fs_14());
+        assert!(mica());
+        assert_ne!(signal(), text(), "the chosen accent is back");
+        MICA.store(false, Ordering::Relaxed);
+        set_accent(None);
+    }
+
+    /// The Grid skin's text reads on its ground and on its floating gray: body and secondary
+    /// text at AAA, labels at the label gray's own 4.4:1 in the dark theme (the brand's value,
+    /// kept as it is), and the red as a mark beside something (3:1), not as body text.
+    #[test]
+    fn grid_text_roles_read() {
+        for (dark, p, grays) in [
+            (true, &GRID_DARK, &GRID_DARK_GRAYS),
+            (false, &GRID_LIGHT, &GRID_LIGHT_GRAYS),
+        ] {
+            assert_eq!(p.ground, p.surface, "dark={dark}: one ground");
+            for bg in [p.surface, p.overlay] {
+                assert!(contrast(p.ink, bg) >= 14., "ink dark={dark}");
+                assert!(
+                    contrast(grays.muted, bg) >= if dark { 6.5 } else { 6. },
+                    "muted dark={dark}: {:.2}",
+                    contrast(grays.muted, bg)
+                );
+                assert!(
+                    contrast(grays.subtle, bg) >= 4.,
+                    "subtle dark={dark}: {:.2}",
+                    contrast(grays.subtle, bg)
+                );
+                assert!(contrast(p.danger, bg) >= 3., "danger dark={dark}");
+                assert!(contrast(p.synced, bg) >= 4.5, "synced dark={dark}");
+            }
+            // Text on a selected row and on a filled (accent) button, and the accent as text.
+            assert!(contrast(p.ink, mix(p.surface, p.signal, p.a_signal_wash)) >= 9.5);
+            assert!(contrast(p.on_signal, p.signal) >= 5., "dark={dark}");
+            assert!(contrast(p.signal, p.surface) >= 5., "dark={dark}");
+            assert!(contrast(p.diff_unique, p.surface) >= 3., "dark={dark}");
+            // White on the red of a button that deletes.
+            assert!(contrast(hex(0xffffff), p.danger) >= 4.5, "dark={dark}");
+            // The lines are the skin's grid: a rule clearly there, an outline as text would be.
+            assert!(contrast(grays.line, p.surface) >= 1.3, "line dark={dark}");
+            assert!(
+                contrast(grays.line_strong, p.surface) >= 2.9,
+                "strong line dark={dark}: {:.2}",
+                contrast(grays.line_strong, p.surface)
+            );
+        }
     }
 
     /// Colored place icons read as graphics (3:1) on the sidebar and the paper in both themes,

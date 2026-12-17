@@ -58,9 +58,10 @@ impl RenderOnce for Segmented {
 }
 
 /// A segment's corner radius: the track's less its padding, so the raised segment's corners run
-/// parallel to the track's (outer - padding = inner). 6 px at 100%.
+/// parallel to the track's (outer - padding = inner). 6 px at 100%, and square in a skin whose
+/// track is square.
 pub fn segment_radius() -> Pixels {
-    theme::r_8() - theme::s_2()
+    (theme::r_8() - theme::s_2()).max(gpui::px(0.))
 }
 
 /// Styles `el` as one segment of a [`Segmented`] track: rounded inside the track, raised with the
@@ -75,9 +76,9 @@ pub fn segment<E: Styled + StatefulInteractiveElement>(
 ) -> E {
     let el = el.rounded(segment_radius());
     if on {
-        el.bg(theme::segment_thumb())
+        el.bg(theme::chosen_fill(theme::segment_thumb()))
             .shadow(theme::elev_thumb())
-            .text_color(theme::text())
+            .text_color(theme::chosen_text(theme::text()))
     } else {
         el.text_color(idle)
             .hover(|s| s.bg(theme::wash()).text_color(theme::text()))

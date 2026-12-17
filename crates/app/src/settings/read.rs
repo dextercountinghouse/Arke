@@ -97,7 +97,7 @@ settings! {
     plain:
         pinned favorites quick_access_seen recycle_pinned recent one_tab_per_folder preview_pane
         external_preview external_preview_switch global_search search_skip_build_dirs
-        search_history remember_folders remember_commands home_recent_files search_network
+        search_history remember_folders remember_commands home_recent_files home_map search_network
         search_network_auto search_network_excluded
         search_skipped_drives search_excluded net_places net_places_removed remote_places
         insecure_http dav_redirects place_names favorite_names favorite_files hidden_places sidebar_collapsed
@@ -119,7 +119,7 @@ settings! {
         whats_new_previewed open_with_extra autostart start_menu start_menu_offered
         onboarding_done onboarding_offered session session_windows window properties_window;
     lenient:
-        tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade accent
+        tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade skin accent
         tint material copy_path_style start_location sort_by folders default_view nav_scope
         language drag_default update_channel_choice;
     sections:

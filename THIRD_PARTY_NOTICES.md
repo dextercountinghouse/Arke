@@ -77,6 +77,16 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
+## Geist and Geist Mono (fonts)
+
+- License: SIL Open Font License 1.1
+- Copyright © The Geist Project Authors
+- Source: <https://github.com/vercel/geist-font> (release v1.10.0)
+
+Seven font files, unmodified, in `crates/ui/assets/fonts/` and built into the exe: the Grid
+skin's text (Geist) and its labels (Geist Mono). The license text is beside them,
+`crates/ui/assets/fonts/Geist-OFL.txt`.
+
 ## Other dependencies
 
 `image`, `zip`, `tar`, `flate2`, `sevenz-rust2`, `notify`, `flume`, `windows`, `russh` and

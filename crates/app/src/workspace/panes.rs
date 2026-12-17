@@ -237,7 +237,7 @@ impl Workspace {
         let pill = div()
             .w(crate::theme::scaled_px(3.))
             .h(theme::s_32() + theme::s_8())
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(theme::line_strong());
         let handle = Splitter::new("pane-gutter", gpui::CursorStyle::ResizeColumn)
             .round(true)

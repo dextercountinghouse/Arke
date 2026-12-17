@@ -659,7 +659,7 @@ impl WelcomePage {
                                 .mt(theme::s_6())
                                 .size(px(4.))
                                 .flex_none()
-                                .rounded(theme::R_FULL)
+                                .rounded(theme::r_full())
                                 .bg(theme::text_muted()),
                         )
                         .child(div().flex_1().min_w_0().child(line))
@@ -1773,7 +1773,7 @@ fn bar(width: f32, color: gpui::Rgba) -> gpui::Div {
         .h(px(3.))
         .w(px(width))
         .flex_none()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(color)
 }
 
@@ -1914,7 +1914,7 @@ fn source_preview(source: Source, (width, height): (f32, f32)) -> gpui::Div {
         Source::Finder => {
             frame
                 .child(div().flex().gap(px(3.)).children(
-                    (0..3).map(|_| div().size(px(5.)).rounded(theme::R_FULL).bg(c.faint)),
+                    (0..3).map(|_| div().size(px(5.)).rounded(theme::r_full()).bg(c.faint)),
                 ))
                 .child(
                     div()

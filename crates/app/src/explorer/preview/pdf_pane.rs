@@ -224,7 +224,7 @@ impl PreviewPane {
                         div()
                             .px(theme::s_8())
                             .py(theme::s_2())
-                            .rounded(theme::R_FULL)
+                            .rounded(theme::r_full())
                             .bg(theme::overlay())
                             .shadow(theme::elev_float())
                             .text_size(theme::fs_11())

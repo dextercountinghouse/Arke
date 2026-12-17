@@ -119,7 +119,7 @@ fn track(on: bool, enabled: bool) -> Div {
         .flex()
         .items_center()
         .px(theme::scaled_px(3.))
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_1()
         .border_color(match (on, enabled) {
             (true, _) => theme::clear(),
@@ -130,7 +130,7 @@ fn track(on: bool, enabled: bool) -> Div {
 
 /// The thumb, without its place and fill.
 fn thumb() -> Div {
-    div().size(theme::scaled_px(14.)).rounded(theme::R_FULL)
+    div().size(theme::scaled_px(14.)).rounded(theme::r_full())
 }
 
 /// How far the thumb is from the left, `at` 0 (off) to 1 (on).

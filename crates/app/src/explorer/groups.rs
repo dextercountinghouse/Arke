@@ -1051,7 +1051,8 @@ impl Explorer {
                     .text_size(theme::fs_14())
                     .font_weight(theme::FW_STRONG)
                     .text_color(theme::text())
-                    .child(label),
+                    .map(theme::type_label)
+                    .child(theme::label(label)),
             )
             .child(
                 div()

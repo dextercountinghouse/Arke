@@ -156,7 +156,11 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::CloseTabsAfter(_)
         | A::CloseDuplicateTabs
         | A::OpenWorkspace { .. }
-        | A::MoreWorkspaces => return None,
+        | A::MoreWorkspaces
+        | A::MapAdd { .. }
+        | A::MapRemove(_)
+        | A::MapLink(_)
+        | A::MapUnlink(..) => return None,
     })
 }
 
@@ -236,6 +240,10 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::MoreWorkspaces
         | A::OpenCommandPalette
         | A::TabsToSide
+        | A::MapAdd { .. }
+        | A::MapRemove(_)
+        | A::MapLink(_)
+        | A::MapUnlink(..)
         | A::Layout(_) => return None,
     })
 }
@@ -322,6 +330,10 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         // Saving the tabs as a workspace, and the saved ones to open.
         A::SaveWorkspace | A::OpenWorkspace { .. } | A::MoreWorkspaces => 19,
         A::Layout(action) => 20 + action.group(),
+        // What Home's node map adds to a node's menu, after everything the node has elsewhere.
+        A::MapAdd { .. } | A::MapRemove(_) => u8::MAX,
+        // Its links to other nodes, between what is added to it and taking it off the map.
+        A::MapLink(_) | A::MapUnlink(..) => u8::MAX - 1,
     }
 }
 

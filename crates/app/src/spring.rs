@@ -339,7 +339,7 @@ pub(crate) fn bar(key: &str, cx: &App) -> Option<AnyElement> {
             .left_0()
             .bottom_0()
             .h(gpui::px(2.))
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(theme::signal())
             .debug_selector(|| "spring-bar".to_owned())
             .with_animation(

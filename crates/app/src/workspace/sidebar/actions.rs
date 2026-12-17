@@ -112,6 +112,10 @@ impl Workspace {
             SidebarAction::Layout(layout) => self.run_layout_action(layout, window, cx),
             SidebarAction::ToggleFollow(on) => self.set_follow(!on, cx),
             SidebarAction::OpenFile(path) => self.open_with_shell(path, cx),
+            SidebarAction::MapAdd { from, folders } => self.map_add(from, folders, window, cx),
+            SidebarAction::MapRemove(path) => Self::map_remove(&path, cx),
+            SidebarAction::MapLink(path) => self.map_link(path, cx),
+            SidebarAction::MapUnlink(a, b) => Self::map_unlink(&a, &b, cx),
             SidebarAction::RevealFile(path) => {
                 self.run_home_event(&crate::home::HomeEvent::Reveal(path), window, cx);
             }

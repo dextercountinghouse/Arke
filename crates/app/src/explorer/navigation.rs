@@ -10,8 +10,9 @@ use arke_core::{History, ListOptions, Location, NavKind, NavPage, Selection};
 use gpui::{Context, ScrollStrategy, SharedString, Window};
 
 use super::{
-    AppEvent, ErrorAction, Explorer, ExplorerEvent, GoBack, GoForward, GoUp, HISTORY_MENU_MAX,
-    PageClosed, PendingNav, Refresh, ToggleExtensions, ToggleHidden, same_folder, spawn_thread,
+    AppEvent, BackUp, ErrorAction, Explorer, ExplorerEvent, GoBack, GoForward, GoUp,
+    HISTORY_MENU_MAX, PageClosed, PendingNav, Refresh, ToggleExtensions, ToggleHidden, same_folder,
+    spawn_thread,
 };
 use crate::settings::SettingsStore;
 
@@ -555,6 +556,35 @@ impl Explorer {
         if !self.locked {
             self.step_history(NavKind::Back, cx);
         }
+    }
+
+    /// The mouse's Back button over this pane: back in its history, or up a folder where it has
+    /// been nowhere else yet ([`Self::back_up`]).
+    pub(crate) fn mouse_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.back_up(cx) == BackUp::HasHistory {
+            self.go_back(&GoBack, window, cx);
+        }
+    }
+
+    /// Mouse Back in a pane whose history has nothing behind it (a tab just opened) goes up a
+    /// folder, with the folder left selected as after Up. It is a step back, not a new one: the
+    /// folder left goes on the forward stack and nothing on the back one, so Forward comes back
+    /// down and Back again climbs on. A drive's root has nothing above it and stays.
+    ///
+    /// Not in a pinned tab, whose folder stays, nor under a page, which Back closes first.
+    pub(crate) fn back_up(&mut self, cx: &mut Context<Self>) -> BackUp {
+        if self.locked || self.page.is_some() || self.history.can_go_back() {
+            return BackUp::HasHistory;
+        }
+        let Some(here) = self.display_path().map(Path::to_path_buf) else {
+            return BackUp::HasHistory;
+        };
+        let Some(parent) = arke_core::path::parent(&here) else {
+            return BackUp::AtTop;
+        };
+        let came_from = arke_core::path::leaf_name(&here).map(Arc::from);
+        self.navigate_selecting(parent, NavKind::Back, came_from, cx);
+        BackUp::WentUp
     }
 
     /// Folders were renamed (here, or in another program): a pane showing one, or something under

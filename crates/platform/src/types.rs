@@ -1180,6 +1180,9 @@ pub struct PickRequest {
     pub patterns: String,
     /// Folder to open in (that of the current choice), or the dialog's own default.
     pub folder: Option<PathBuf>,
+    /// A folder is chosen, not a file (Home's map, "Add folder to map"); the filter is unused.
+    #[serde(default)]
+    pub folders: bool,
 }
 
 #[cfg(test)]

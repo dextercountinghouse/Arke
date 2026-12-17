@@ -317,7 +317,7 @@ fn column_toggles(s: &Settings) -> AnyElement {
             .px(theme::s_12())
             .flex()
             .items_center()
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .border_1()
             .cursor_pointer()
             .text_size(theme::fs_12())

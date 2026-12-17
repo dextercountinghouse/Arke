@@ -43,7 +43,7 @@ fn remove_badge() -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::overlay())
         .border_1()
         .border_color(theme::danger())

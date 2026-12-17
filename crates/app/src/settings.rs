@@ -869,6 +869,7 @@ impl Language {
 
 // The density setting is the theme's: it sets row heights and the room around the paper.
 pub(crate) use arke_ui::theme::Density;
+pub(crate) use arke_ui::theme::Skin;
 
 /// How long reading a drive's whole file table through the index service took (Properties).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -966,6 +967,9 @@ pub(crate) struct Settings {
     pub(crate) remember_commands: bool,
     /// Home lists the files recently used (Windows' own list), unless this is off (#710 #1021).
     pub(crate) home_recent_files: bool,
+    /// Home's node map (the Grid skin): the nodes the user added and where nodes were dragged
+    /// to. The drives and favorites on it are the sidebar's and aren't kept here.
+    pub(crate) home_map: crate::home::map::HomeMap,
     /// Network locations added to global search by the user. One index each; the last index is used when offline.
     pub(crate) search_network: Vec<PathBuf>,
     /// Also add network drives and recently opened shares to global search automatically.
@@ -997,6 +1001,8 @@ pub(crate) struct Settings {
     pub(crate) theme: ThemeMode,
     /// Background of the dark theme.
     pub(crate) dark_shade: DarkShade,
+    /// The look as a whole: Arke's own, or the flat two-tone Grid.
+    pub(crate) skin: Skin,
     /// The sidebar is collapsed to a column of icons (Ctrl+B).
     pub(crate) sidebar_collapsed: bool,
     /// The collapsed sidebar opens over the content while the pointer rests on it (#122).
@@ -1311,6 +1317,7 @@ impl Default for Settings {
             remember_folders: true,
             remember_commands: true,
             home_recent_files: true,
+            home_map: crate::home::map::HomeMap::default(),
             net_places: Vec::new(),
             net_places_removed: Vec::new(),
             remote_places: Vec::new(),
@@ -1324,6 +1331,7 @@ impl Default for Settings {
             tint: Tint::default(),
             material: Material::default(),
             dark_shade: DarkShade::default(),
+            skin: Skin::default(),
             sidebar_collapsed: false,
             sidebar_peek: false,
             sidebar_follow: false,
@@ -2828,6 +2836,24 @@ mod tests {
         let gray =
             parse_settings(br#"{"dark_shade": "gray"}"#, Path::new("settings.json")).unwrap();
         assert_eq!(gray.dark_shade, DarkShade::Gray);
+    }
+
+    /// Arke's own look unless the file asks for another skin; one this version doesn't know
+    /// keeps Arke's without failing the file, and the choice is saved under its own key.
+    #[test]
+    fn skin_defaults_to_arke() {
+        let old = parse_settings(br#"{"theme": "dark"}"#, Path::new("settings.json")).unwrap();
+        assert_eq!(old.skin, Skin::Arke);
+        let grid = parse_settings(br#"{"skin": "grid"}"#, Path::new("settings.json")).unwrap();
+        assert_eq!(grid.skin, Skin::Grid);
+        let later = parse_settings(
+            br#"{"skin": "later", "theme": "dark"}"#,
+            Path::new("settings.json"),
+        )
+        .unwrap();
+        assert_eq!((later.skin, later.theme), (Skin::Arke, ThemeMode::Dark));
+        let saved = serde_json::to_value(&grid).unwrap();
+        assert_eq!(saved["skin"], "grid");
     }
 
     /// Settings from before 0.7 kept one window's tabs and the last placement: they become the one

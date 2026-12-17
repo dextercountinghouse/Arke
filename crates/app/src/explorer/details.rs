@@ -460,7 +460,7 @@ impl Explorer {
             .gap(theme::s_4())
             .when(key.is_some(), |d| d.text_color(theme::text()))
             .when(primary, |d| d.font_weight(theme::FW_STRONG))
-            .child(div().min_w_0().truncate().child(label.clone()))
+            .child(theme::type_label(div().min_w_0().truncate()).child(theme::label(label.clone())))
             .children(arrow)
             .children(place)
             .when_some(sort_column, |d, column| {
@@ -617,7 +617,7 @@ impl Explorer {
         }
         // The header: its label (semibold, as the primary sort key draws it) with room for the
         // sort arrow and the key's place.
-        let mut header = measure(&col.label(), theme::fs_12(), theme::FW_STRONG)
+        let mut header = label_width(window, &theme::label(col.label().into_owned()))
             + (theme::s_4() + theme::icon_sm()) * 2.;
         if col == Col::Name {
             header += self.name_lead(self.tree_active().then_some(0));
@@ -1040,12 +1040,27 @@ pub(super) fn text_width(
     size: Pixels,
     weight: gpui::FontWeight,
 ) -> Pixels {
+    shaped_width(window, text, size, theme::ui_font_at(weight))
+}
+
+/// The width of a column's header label (already through `theme::label`) as the header draws
+/// it: semibold, as the primary sort key's is, in the skin's label lettering.
+fn label_width(window: &Window, text: &str) -> Pixels {
+    shaped_width(
+        window,
+        text,
+        theme::label_size(theme::fs_12()),
+        theme::label_font_at(theme::FW_STRONG),
+    )
+}
+
+fn shaped_width(window: &Window, text: &str, size: Pixels, font: gpui::Font) -> Pixels {
     if text.is_empty() {
         return px(0.);
     }
     let run = gpui::TextRun {
         len: text.len(),
-        font: theme::ui_font_at(weight),
+        font,
         color: gpui::Hsla::default(),
         background_color: None,
         underline: None,

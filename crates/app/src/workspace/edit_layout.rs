@@ -679,7 +679,10 @@ const SETTLE: std::time::Duration = std::time::Duration::from_millis(260);
 /// Where a dragged item would land: a line across the empty place it left, upright where the
 /// items sit side by side (`across`).
 fn insertion(across: bool) -> Div {
-    let line = div().flex_none().rounded(theme::R_FULL).bg(theme::signal());
+    let line = div()
+        .flex_none()
+        .rounded(theme::r_full())
+        .bg(theme::signal());
     let line = if across {
         line.w(theme::scaled_px(2.)).h_full()
     } else {
@@ -737,7 +740,7 @@ fn badge(tag: &str) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::signal_tint())
         .child(
             svg()
@@ -846,7 +849,7 @@ fn region_tag(id: &'static str, label: SharedString, at: TagAt) -> Div {
         .px(theme::s_6())
         .flex()
         .items_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::signal())
         .text_color(theme::on_signal())
         .text_size(theme::fs_11())
@@ -883,7 +886,7 @@ fn chip(id: SharedString, label: SharedString, here: bool) -> Stateful<Div> {
         .px(theme::s_12())
         .flex()
         .items_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_1()
         .border_color(if here { theme::signal() } else { theme::line() })
         .when(here, |d| d.bg(theme::signal_tint()))

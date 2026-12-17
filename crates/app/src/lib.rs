@@ -499,6 +499,13 @@ fn app_main(mut args: Args) {
             cx.set_global(explorer::AdminAlone);
         }
         start_type_names(cx);
+        // The Grid skin's fonts; without them it keeps the system's.
+        match cx.text_system().add_fonts(theme::skin_font_files()) {
+            Ok(()) => {
+                theme::set_skin_fonts(true);
+            }
+            Err(err) => log::warn!("the bundled fonts did not load: {err:#}"),
+        }
         platform::sys::sync_ui_settings(cx);
         // Dialogs follow Windows' "move the pointer to the default button" setting.
         components::set_snap_to_default(

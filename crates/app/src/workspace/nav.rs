@@ -162,6 +162,28 @@ impl Workspace {
         self.sync_nav_buttons(cx);
     }
 
+    /// The mouse's Back button with back and forward across tabs, in a tab that has been nowhere
+    /// else yet: up a folder ([`crate::explorer::Explorer::back_up`]) instead of back to the tab
+    /// it was opened from. The timeline takes it as a navigation of this pane already undone,
+    /// so Forward comes back down, and the steps behind it stay for Alt+Left. Returns whether
+    /// the button is dealt with: `false` leaves it to the timeline.
+    pub(super) fn mouse_back_up(&mut self, cx: &mut Context<Self>) -> bool {
+        use crate::explorer::BackUp;
+        if self.page_shown() {
+            return false;
+        }
+        let view = self.active_view().clone();
+        match view.update(cx, crate::explorer::Explorer::back_up) {
+            BackUp::HasHistory => false,
+            BackUp::AtTop => true,
+            BackUp::WentUp => {
+                self.nav.timeline.record_undone(view.entity_id());
+                self.sync_nav_buttons(cx);
+                true
+            }
+        }
+    }
+
     /// A sideways scroll anywhere in the window: a two-finger swipe on a precision touchpad goes
     /// back (fingers moving right) or forward, like a browser, once the list can't scroll that
     /// way itself. A mouse wheel tilted sideways sends whole notches and is left alone.

@@ -801,7 +801,7 @@ fn play_mark() -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::overlay())
         .shadow(theme::elev_tooltip())
         .child(

@@ -197,7 +197,8 @@ pub(in crate::workspace) fn group_with(
                     .text_size(theme::fs_13())
                     .font_weight(theme::FW_STRONG)
                     .text_color(theme::text_muted())
-                    .child(t)
+                    .map(theme::type_label)
+                    .child(theme::label(t))
             }))
             .children(note.map(|n| {
                 div()

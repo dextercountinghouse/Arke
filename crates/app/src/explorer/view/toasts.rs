@@ -1103,7 +1103,7 @@ fn progress_bar(fraction: f32, known: Option<f32>, paused: bool) -> gpui::Statef
         .flex_1()
         .min_w_0()
         .h(theme::s_4())
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::line())
         .overflow_hidden()
         .child(
@@ -1117,7 +1117,7 @@ fn progress_bar(fraction: f32, known: Option<f32>, paused: bool) -> gpui::Statef
                     .to_owned()
                 })
                 .h_full()
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
                 .bg(if paused {
                     theme::text_subtle()
                 } else {

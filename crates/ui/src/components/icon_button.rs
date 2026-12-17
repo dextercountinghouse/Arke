@@ -201,15 +201,20 @@ impl IconButton {
         // The icon follows the button's pointer state: it lights up while the button is pressed,
         // and a quiet one's under the pointer too; a danger one's turns red instead.
         let group = enabled.then(|| SharedString::from(format!("icon-button-{selector}")));
+        // A selected button in a skin that fills it solid keeps the fill and its inverted icon
+        // under the pointer.
+        let solid = selected && theme::chosen_is_solid();
         let lit = if danger {
             theme::danger()
+        } else if solid {
+            theme::chosen_text(theme::text())
         } else {
             theme::text()
         };
         let color = if disabled {
             theme::text_disabled()
         } else if selected {
-            theme::text()
+            theme::chosen_text(theme::text())
         } else {
             icon_color.unwrap_or_else(theme::text_muted)
         };
@@ -228,17 +233,25 @@ impl IconButton {
             .justify_center()
             .rounded(radius)
             .focus_visible(|s| s.shadow(theme::focus_ring()))
-            .when(selected, |d| d.bg(theme::wash_strong()))
+            .when(selected, |d| d.bg(theme::chosen_fill(theme::wash_strong())))
             .when(enabled, |d| {
                 d.cursor_pointer()
                     .hover(move |s| {
-                        s.bg(if quiet {
+                        s.bg(if solid {
+                            theme::chosen_fill(theme::wash_strong())
+                        } else if quiet {
                             theme::wash()
                         } else {
                             theme::wash_strong()
                         })
                     })
-                    .active(|s| s.bg(theme::wash_strong()))
+                    .active(move |s| {
+                        s.bg(if solid {
+                            theme::chosen_fill(theme::wash_strong())
+                        } else {
+                            theme::wash_strong()
+                        })
+                    })
                     .when_some(on_click, |d, handler| {
                         d.on_click(move |event, window, cx| handler(event, window, cx))
                     })

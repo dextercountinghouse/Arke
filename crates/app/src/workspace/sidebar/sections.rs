@@ -193,7 +193,7 @@ pub(super) fn section_label(
                 .size(theme::icon())
                 .text_color(theme::text_muted()),
         )
-        .child(text)
+        .child(theme::type_label(div().min_w_0().truncate()).child(theme::label(text)))
 }
 
 /// The hairline that sets a section apart from what is above it. Not part of the heading, so

@@ -93,7 +93,7 @@ impl Splitter {
     }
 
     /// Whether the hover and drag colors have round ends, like a line drawn with
-    /// `rounded(R_FULL)`.
+    /// `rounded(r_full())`.
     #[must_use]
     pub const fn round(mut self, round: bool) -> Self {
         self.round = round;

@@ -63,7 +63,7 @@ pub(super) fn mini_window(look: TileLook, width: f32) -> gpui::Div {
         div()
             .h(crate::theme::scaled_px(3.))
             .w(px(width))
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(color)
     };
     div()
@@ -116,7 +116,7 @@ pub(super) fn mini_window(look: TileLook, width: f32) -> gpui::Div {
                         div()
                             .w(crate::theme::scaled_px(16.))
                             .h(crate::theme::scaled_px(8.))
-                            .rounded(theme::R_FULL)
+                            .rounded(theme::r_full())
                             .bg(look.accent),
                     ),
                 ),
@@ -424,7 +424,7 @@ pub(super) fn swatch_ring(picked: bool, dot: AnyElement) -> gpui::Div {
     div()
         .flex_none()
         .p(px(SWATCH_RING))
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_2()
         .border_color(if picked {
             theme::text()
@@ -456,7 +456,7 @@ pub(super) fn swatch(
         )
         .size(swatch_size())
         .flex_none()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_1()
         .border_color(theme::line_strong())
         .bg(fill)
@@ -473,7 +473,7 @@ pub(super) fn swatch(
         .flex_none()
         .m(-room)
         .p(px(SWATCH_RING))
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_2()
         .border_color(if *ring { theme::text() } else { theme::clear() })
         .child(swatch_ring(selected, dot.into_any_element()))

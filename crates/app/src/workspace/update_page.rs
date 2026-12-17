@@ -609,7 +609,7 @@ pub(super) fn sidebar_badge(cx: &App) -> Option<AnyElement> {
         .h(theme::s_20())
         .flex()
         .items_center()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::signal_wash())
         .text_size(theme::fs_12())
         .text_color(theme::text());

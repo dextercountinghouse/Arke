@@ -804,6 +804,7 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
         1,
         "a favorite's card: files into its folder; cards reordered",
     ),
+    ("home/map_view.rs", 1, 0, "a node of Home's map moved"),
     ("spring.rs", 0, 1, "the Back buttons"),
     (
         "workspace/edit_layout.rs",

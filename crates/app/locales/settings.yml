@@ -292,6 +292,54 @@ settings.dark_style_note:
   fr: "Utilisé avec Sombre et Système"
   ko: "어둡게와 시스템에서 사용됩니다"
   th: "ใช้กับธีมมืดและระบบ"
+settings.skin:
+  en: Interface style
+  zh-TW: 介面風格
+  zh-CN: 界面风格
+  de: Oberflächenstil
+  es: Estilo de la interfaz
+  pt-BR: Estilo da interface
+  ja: インターフェイスのスタイル
+  ru: "Стиль интерфейса"
+  fr: "Style de l'interface"
+  ko: "인터페이스 스타일"
+  th: "สไตล์อินเทอร์เฟซ"
+settings.skin_arke:
+  en: Arke
+  zh-TW: Arke
+  zh-CN: Arke
+  de: Arke
+  es: Arke
+  pt-BR: Arke
+  ja: Arke
+  ru: "Arke"
+  fr: "Arke"
+  ko: "Arke"
+  th: "Arke"
+settings.skin_grid:
+  en: Grid
+  zh-TW: Grid
+  zh-CN: Grid
+  de: Grid
+  es: Grid
+  pt-BR: Grid
+  ja: Grid
+  ru: "Grid"
+  fr: "Grid"
+  ko: "Grid"
+  th: "Grid"
+settings.skin_note:
+  en: "Flat and two-tone. The accent, tint and material are not used"
+  zh-TW: "扁平雙色。不使用強調色、色調與材質"
+  zh-CN: "扁平双色。不使用强调色、色调和材质"
+  de: "Flach und zweifarbig. Akzent, Tönung und Material werden nicht verwendet"
+  es: "Plano y en dos tonos. No se usan el acento, el tinte ni el material"
+  pt-BR: "Plano e em dois tons. O destaque, o tom e o material não são usados"
+  ja: "フラットな 2 色です。アクセント、色合い、素材は使われません"
+  ru: "Плоский, в двух тонах. Акцент, оттенок и материал не используются"
+  fr: "Plat et en deux tons. L'accent, la teinte et le matériau ne sont pas utilisés"
+  ko: "평면적인 두 가지 색입니다. 강조 색, 색조, 재질은 사용되지 않습니다"
+  th: "แบนราบและใช้สองโทนสี ไม่ใช้สีเน้น โทนสี และวัสดุ"
 settings.backdrop:
   en: Window background
   zh-TW: 背景質感

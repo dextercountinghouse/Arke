@@ -243,7 +243,11 @@ impl Render for Workspace {
                 let back = direction == gpui::NavigationDirection::Back;
                 if Self::across_tabs(cx) {
                     cx.stop_propagation();
-                    this.step_timeline(back, window, cx);
+                    // In a tab that has been nowhere else yet, Back goes up a folder rather
+                    // than to the tab it was opened from.
+                    if !(back && this.mouse_back_up(cx)) {
+                        this.step_timeline(back, window, cx);
+                    }
                 }
             }))
             // A two-finger touchpad swipe anywhere in the window goes back or forward (#70).
@@ -254,7 +258,15 @@ impl Render for Workspace {
                 MouseButton::Navigate(gpui::NavigationDirection::Back),
                 cx.listener(|this, _: &MouseUpEvent, window, cx| {
                     let view = this.active_view().clone();
-                    view.update(cx, |e, cx| e.go_back(&crate::explorer::GoBack, window, cx));
+                    // Under a page that covers the tab (Settings), only the usual step back.
+                    let covered = this.page_shown();
+                    view.update(cx, |e, cx| {
+                        if covered {
+                            e.go_back(&crate::explorer::GoBack, window, cx);
+                        } else {
+                            e.mouse_back(window, cx);
+                        }
+                    });
                 }),
             )
             .on_mouse_up(

@@ -455,7 +455,10 @@ impl Workspace {
 /// The insertion mark: a short accent bar beside a tile (`vertical`) or a line over a row,
 /// placed in the item's `relative` wrapper at its start (`before`) or end.
 pub(super) fn insertion_mark(vertical: bool, before: bool) -> AnyElement {
-    let bar = div().absolute().rounded(theme::R_FULL).bg(theme::signal());
+    let bar = div()
+        .absolute()
+        .rounded(theme::r_full())
+        .bg(theme::signal());
     let bar = if vertical {
         let bar = bar.top(theme::s_4()).bottom(theme::s_4()).w(px(2.));
         if before {

@@ -148,12 +148,12 @@ pub(in crate::explorer) fn caption_group(window: &Window) -> gpui::Div {
                     .path(icon.path())
                     .size(theme::icon())
                     .text_color(if close && crate::caption::close_edge_hovered() {
-                        theme::on_signal()
+                        theme::on_danger()
                     } else {
                         theme::text_muted()
                     })
                     .when(close, |d| {
-                        d.group_hover(id, |s| s.text_color(theme::on_signal()))
+                        d.group_hover(id, |s| s.text_color(theme::on_danger()))
                     }),
             )
     };

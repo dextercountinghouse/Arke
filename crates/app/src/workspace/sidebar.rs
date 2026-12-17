@@ -190,6 +190,19 @@ pub(super) enum SidebarAction {
     RevealFile(PathBuf),
     /// Takes a recent file off Windows' recent list and off Home at once (#696).
     RemoveRecent(PathBuf),
+    /// Home's node map (the Grid skin): a folder (`folders`), or a file or program, picked in a
+    /// dialog and hung off the node `from` (`None`: Home).
+    MapAdd {
+        from: Option<PathBuf>,
+        folders: bool,
+    },
+    /// Takes a node the user added off Home's map.
+    MapRemove(PathBuf),
+    /// "Link to…" on a node of Home's map (Home's own is the empty path): the next node clicked
+    /// there is linked to it.
+    MapLink(PathBuf),
+    /// Takes the link between two nodes of Home's map away.
+    MapUnlink(PathBuf, PathBuf),
     CopyPath(PathBuf),
     /// Puts the folder itself on the clipboard, to be pasted as a copy of it, beside "Copy path"
     /// (D#774: only the path was offered, and pasting it made a text file).

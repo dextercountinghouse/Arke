@@ -26,7 +26,7 @@ use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::keynav::KeyStop as _;
 use crate::settings::{
-    Accent, DarkShade, Density, Material, Settings, SettingsStore, ThemeMode, Tint,
+    Accent, DarkShade, Density, Material, Settings, SettingsStore, Skin, ThemeMode, Tint,
 };
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
@@ -83,6 +83,23 @@ pub(super) fn dark_style(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEle
             |st, v| st.dark_shade = v,
             p.ui,
         ),
+    )
+}
+
+/// The skins: Arke's own look, and the flat two-tone Grid.
+pub(super) fn skin_options() -> [(Skin, Cow<'static, str>); 2] {
+    [
+        (Skin::Arke, t!("settings.skin_arke")),
+        (Skin::Grid, t!("settings.skin_grid")),
+    ]
+}
+
+/// Which skin draws the app. Grid has no accent, tint or material of its own, and says so.
+pub(super) fn skin(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    sub_row_with(
+        t!("settings.skin"),
+        (p.s.skin == Skin::Grid).then(|| t!("settings.skin_note")),
+        choice("skin", &skin_options(), p.s.skin, |st, v| st.skin = v, p.ui),
     )
 }
 
@@ -393,7 +410,7 @@ fn custom_swatch(open: bool, picked: bool, cx: &mut Context<SettingsPanel>) -> A
         .key_stop()
         .size(swatch_size())
         .flex_none()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .border_1()
         .border_color(theme::line_strong())
         .bg(hues)
@@ -651,7 +668,7 @@ fn background_body(
             div()
                 .h(crate::theme::scaled_px(4.))
                 .w(px(width))
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
                 .bg(color)
         };
         let row = |selected: bool, width: f32| {
@@ -835,7 +852,7 @@ fn accent_name(name: &str) -> Cow<'static, str> {
 fn hue_strip() -> impl IntoElement {
     div()
         .flex()
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .overflow_hidden()
         .children((0..HUE_STEPS).map(|ix| {
             let color = theme::accent_from_hue(ix as f32 * HUE_STEP);

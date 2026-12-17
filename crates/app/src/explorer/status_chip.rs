@@ -155,6 +155,7 @@ impl Explorer {
                 .overflow_hidden()
                 .text_size(theme::fs_12())
                 .text_color(theme::text_subtle())
+                .map(theme::type_label)
                 .when(!info.is_empty(), |d| {
                     d.child(
                         div()
@@ -167,7 +168,7 @@ impl Explorer {
                                     .on_click(on_click)
                                     .tooltip(crate::workspace::tooltip(hint))
                             })
-                            .child(info),
+                            .child(theme::label(info)),
                     )
                 })
                 .children(selection.map(|selection| {
@@ -179,7 +180,7 @@ impl Explorer {
                         .child(
                             div()
                                 .debug_selector(|| "status-row-selection".to_owned())
-                                .child(selection),
+                                .child(theme::label(selection)),
                         )
                         // Selected folders with no size: worked out on a click (#991).
                         .when(self.offers_selected_sizes(), |d| {
@@ -195,7 +196,7 @@ impl Explorer {
                                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                         this.calculate_selected_sizes(cx);
                                     }))
-                                    .child(t!("sel.calculate_size")),
+                                    .child(theme::label(t!("sel.calculate_size").into_owned())),
                             )
                         })
                 }))

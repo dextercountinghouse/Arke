@@ -200,7 +200,7 @@ impl Sidebar {
                 icon,
                 tile_icon_size(large),
                 if here {
-                    theme::signal()
+                    theme::chosen_text(theme::signal())
                 } else {
                     theme::text_muted()
                 },
@@ -269,7 +269,7 @@ impl Sidebar {
                 d.relative()
                     .when(!glide.moving(), |d| d.child(here_layer()))
                     .child(glide.mark(here_look()))
-                    .text_color(theme::text())
+                    .text_color(theme::chosen_text(theme::text()))
             })
             // No background by default (six gray tiles look heavy), only on hover. The current location gets the paper surface.
             .when(!here, |d| {

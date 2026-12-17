@@ -251,6 +251,16 @@ impl Sidebar {
     }
 }
 
+/// The color of a tab's close and pin marks: subtle, and what reads on the active tab's fill
+/// where the skin fills it solid.
+fn tab_mark_color(active: bool) -> gpui::Rgba {
+    if active {
+        theme::chosen_text(theme::text_subtle())
+    } else {
+        theme::text_subtle()
+    }
+}
+
 /// Toggles tabs between the sidebar and the top. `horizontal` is the current layout.
 pub(in crate::workspace) fn tab_layout_button(horizontal: bool) -> Stateful<Div> {
     use crate::settings::TabLayout;
@@ -374,14 +384,14 @@ impl Sidebar {
             .collect()
     }
 
-    fn tab_pin_button(&self, ix: usize) -> IconButton {
+    fn tab_pin_button(&self, ix: usize, active: bool) -> IconButton {
         IconButton::new(
             ("tab-pin", ix),
             Icon::Pin,
             t!("sidebar.unpin_tab").into_owned(),
         )
         .size(IconButtonSize::Small)
-        .icon_color(theme::text_subtle())
+        .icon_color(tab_mark_color(active))
         .tooltip(crate::workspace::tooltip(
             t!("sidebar.unpin_tab").to_string(),
         ))
@@ -391,10 +401,10 @@ impl Sidebar {
         }))
     }
 
-    fn tab_close_button(&self, ix: usize) -> IconButton {
+    fn tab_close_button(&self, ix: usize, active: bool) -> IconButton {
         IconButton::new(("tab-close", ix), Icon::Close, t!("sidebar.close_tab").into_owned())
             .size(IconButtonSize::Small)
-            .icon_color(theme::text_subtle())
+            .icon_color(tab_mark_color(active))
             // Every icon-only button says what it does, as the pin beside it does.
             .tooltip(crate::workspace::tooltip(
                 t!("sidebar.close_tab").to_string(),
@@ -426,7 +436,7 @@ impl Sidebar {
         let split = tab.is_split();
         let group = SharedString::from(format!("tab-{ix}"));
         let titles = tab.titles.clone();
-        let close_button = self.tab_close_button(ix);
+        let close_button = self.tab_close_button(ix, active);
         let horizontal = Workspace::horizontal_tabs(cx);
         // Tabs on top: the close button sits over the end of the tab and takes its room from the
         // title only where it shows (the active tab, the one under the pointer), so the other
@@ -476,7 +486,7 @@ impl Sidebar {
                 let glide = &self.tabs_glide;
                 d.when(!glide.moving(), |d| d.child(here_layer()))
                     .child(glide.mark(here_look()))
-                    .text_color(theme::text())
+                    .text_color(theme::chosen_text(theme::text()))
             })
             // Asked for again in the background (middle click): fades out from the accent color.
             .when_some(tab.flash, |d, serial| {
@@ -495,6 +505,19 @@ impl Sidebar {
             .when(!active, |d| {
                 d.text_color(theme::text_muted())
                     .hover(|s| s.bg(theme::wash()).text_color(theme::text()))
+                    // A layer, as the active tab's fill is: a border would make it a different
+                    // size from the active one.
+                    .when_some(theme::quiet_outline(), |d, line| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .border_1()
+                                .border_color(line),
+                        )
+                    })
             })
             // Dragging another tab over this one reorders live (workspace/tabdrag.rs); dropping on the right half
             // of the content area opens it side by side. Files dropped on a tab go into its current folder (#32).
@@ -565,7 +588,11 @@ impl Sidebar {
                     .path(icon.path())
                     .size(theme::icon())
                     .flex_none()
-                    .text_color(theme::text_muted())
+                    .text_color(if active {
+                        theme::chosen_text(theme::text_muted())
+                    } else {
+                        theme::text_muted()
+                    })
                     .into_any_element(),
                 None => kind_icon(FileKind::Folder, theme::icon()),
             };
@@ -584,7 +611,7 @@ impl Sidebar {
         };
         let row = if tab.pinned {
             // Pinned: a pin instead of the close button, always shown; clicking it unpins.
-            row.child(self.tab_pin_button(ix))
+            row.child(self.tab_pin_button(ix, active))
         } else if floating_close {
             row.child(
                 div()

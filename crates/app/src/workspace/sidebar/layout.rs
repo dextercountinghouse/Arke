@@ -460,7 +460,7 @@ impl Sidebar {
                                     .debug_selector(|| "tabs-count".to_owned())
                                     .ml(theme::s_4())
                                     .px(theme::s_6())
-                                    .rounded(theme::R_FULL)
+                                    .rounded(theme::r_full())
                                     .bg(theme::wash_strong())
                                     .text_size(theme::fs_12())
                                     .text_color(theme::text_subtle())
@@ -788,7 +788,7 @@ impl Sidebar {
             .w_full()
             .mx(theme::s_8())
             .h(px(2.))
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(theme::line());
         Splitter::new("sidebar-split", gpui::CursorStyle::ResizeRow)
             .round(true)

@@ -61,6 +61,13 @@ pub enum ButtonSize {
 
 /// A text button, with an optional icon before the text.
 ///
+/// A quiet button's outline at rest, in a skin whose controls are outlined boxes.
+fn quiet_outlined(el: Stateful<Div>) -> Stateful<Div> {
+    el.when_some(theme::quiet_outline(), |d, line| {
+        d.border_1().border_color(line)
+    })
+}
+
 /// The common case is `Button::new(id, label).on_click(...)`: a small outlined button, as in the
 /// settings rows. Screen readers read it as a button named by its text. An icon alone is an
 /// [`super::IconButton`].
@@ -273,7 +280,9 @@ impl Button {
                 (ButtonVariant::Standard | ButtonVariant::DangerOutline, false) => {
                     d.border_1().border_color(theme::line())
                 }
-                (ButtonVariant::Subtle | ButtonVariant::Quiet | ButtonVariant::QuietDanger, _) => d,
+                (ButtonVariant::Subtle | ButtonVariant::Quiet | ButtonVariant::QuietDanger, _) => {
+                    quiet_outlined(d)
+                }
             })
             .when(enabled, |d| {
                 d.cursor_pointer()
@@ -294,7 +303,7 @@ impl Button {
                     })
             }))
             .when(uac, |d| d.child(uac_shield(look.icon_size)))
-            .child(div().min_w_0().truncate().child(label))
+            .child(theme::type_label(div().min_w_0().truncate()).child(theme::label(label)))
             .when_some(tooltip, |d, build| {
                 d.tooltip(move |window, cx| build(window, cx))
             });
@@ -371,9 +380,8 @@ impl Look {
                 (theme::text_on_disabled(), theme::text_on_disabled())
             }
             _ if disabled => (theme::text_disabled(), theme::text_disabled()),
-            ButtonVariant::Primary | ButtonVariant::Danger => {
-                (theme::on_signal(), theme::on_signal())
-            }
+            ButtonVariant::Primary => (theme::on_signal(), theme::on_signal()),
+            ButtonVariant::Danger => (theme::on_danger(), theme::on_danger()),
             ButtonVariant::Standard => (theme::text(), theme::text()),
             ButtonVariant::DangerOutline => (theme::danger(), theme::danger()),
             ButtonVariant::Subtle | ButtonVariant::Quiet => (theme::text_muted(), theme::text()),

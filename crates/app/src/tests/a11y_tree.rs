@@ -1148,6 +1148,27 @@ fn the_theme_is_a_mode_and_a_dark_style(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("modified dark-style").is_none());
 }
 
+/// Picking Grid as the interface style draws the open window in that skin at once, and picking
+/// Arke brings its own look back.
+#[gpui::test]
+fn the_interface_style_changes_the_skin(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, Skin};
+    let (_ws, cx) = window(cx);
+    let pick = |cx: &mut gpui::VisualTestContext, skin: Skin| {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.skin = skin, cx));
+        });
+        cx.run_until_parked();
+    };
+    assert_eq!(crate::theme::skin(), Skin::Arke);
+    pick(cx, Skin::Grid);
+    assert_eq!(crate::theme::skin(), Skin::Grid);
+    assert_eq!(crate::theme::r_8(), gpui::px(0.), "square corners");
+    pick(cx, Skin::Arke);
+    assert_eq!(crate::theme::skin(), Skin::Arke);
+    assert!(crate::theme::r_8() > gpui::px(0.));
+}
+
 /// The accent is a row of round swatches, one stop whose arrows pick; "Custom" beside them opens
 /// the hue strip and the code, which are closed until then.
 #[gpui::test]
@@ -1170,8 +1191,13 @@ fn accent_swatches_and_custom(cx: &mut TestAppContext) {
         cx.debug_bounds("accent-code").is_none(),
         "the code waits for Custom"
     );
-    // The theme's tiles, the dark style, then the swatches.
+    // The theme's tiles, the dark style, the interface style, then the swatches.
     cx.simulate_keystrokes("tab tab tab");
+    assert_eq!(
+        focus_desc(&tree(cx)),
+        Some(format!("ComboBox {}", t!("settings.skin")))
+    );
+    cx.simulate_keystrokes("tab");
     assert_eq!(focus_desc(&tree(cx)), Some(format!("RadioButton {arke}")));
     cx.simulate_keystrokes("right");
     assert_eq!(

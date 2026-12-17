@@ -1680,14 +1680,15 @@ fn tree_label(label: String, space: Option<DriveSpace>) -> impl IntoElement {
                 .right_0()
                 .bottom(-(theme::s_2() + usage_bar_h()))
                 .h(usage_bar_h())
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
+                // Too thin for an outline of its own: its track is the rule.
                 .bg(theme::line())
                 .overflow_hidden()
                 .child(
                     div()
                         .h_full()
                         .w(relative(space.used))
-                        .rounded(theme::R_FULL)
+                        .rounded(theme::r_full())
                         .bg(theme::usage_fill(space.used)),
                 ),
         )

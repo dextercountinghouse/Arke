@@ -952,7 +952,7 @@ impl Explorer {
             .bottom(if in_gap { theme::r_paper() } else { px(0.) })
             .left(if in_gap { hit_w / 2. - px(1.) } else { px(0.) })
             .w(px(2.))
-            .when(in_gap, |d| d.rounded(theme::R_FULL));
+            .when(in_gap, |d| d.rounded(theme::r_full()));
         Splitter::new("preview-resize", gpui::CursorStyle::ResizeColumn)
             .round(in_gap)
             .dragging(self.preview_edge.drag_start.is_some())

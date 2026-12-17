@@ -1,6 +1,9 @@
 //! Home page: a page title, then the favorites (the sidebar's, as large cards), drives with
 //! capacity, network locations, and the most recent files (Windows' own recent list).
 //!
+//! The Grid skin shows the favorites and the drives as a node map instead (`home/map.rs`,
+//! `home/map_view.rs`), to which the user adds folders, files and programs of their own.
+//!
 //! Recent files load in the background from the shortcut targets without touching the targets, so
 //! network files can't stall it.
 //!
@@ -43,6 +46,9 @@ use crate::shell::{Place, PlaceKind, Shell};
 use crate::text_input::TextInput;
 use crate::theme::{self, UiFont as _};
 
+pub(crate) mod map;
+mod map_view;
+
 actions!(
     home,
     [
@@ -63,7 +69,9 @@ actions!(
         /// Shift+F10 or the Menu key (with or without Shift): the card's menu.
         HomeMenu,
         /// F2: renames the favorite the keyboard is on, as Rename in its menu does.
-        HomeRename
+        HomeRename,
+        /// Esc: gives up the link being made on the map.
+        HomeCancel
     ]
 );
 
@@ -85,6 +93,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("menu", HomeMenu, ctx),
         KeyBinding::new("shift-menu", HomeMenu, ctx),
         KeyBinding::new("f2", HomeRename, ctx),
+        KeyBinding::new("escape", HomeCancel, ctx),
     ]);
 }
 
@@ -101,6 +110,8 @@ enum Spot {
 enum Section {
     Favorites,
     Drives,
+    /// The node map, which the Grid skin shows instead of the favorites and the drives.
+    Map,
     Network,
     Recent,
 }
@@ -110,6 +121,8 @@ enum Section {
 enum Open {
     Event(HomeEvent),
     File(PathBuf),
+    /// Home's own node on the map: it is where the map starts, and opens nothing.
+    Nothing,
 }
 
 /// What a spot's menu is of.
@@ -121,6 +134,8 @@ pub(crate) enum MenuOf {
     Place,
     /// A recent file.
     File,
+    /// A node of the map (`home/map.rs`); Home's own has an empty path.
+    Node,
 }
 
 /// A spot drawn this frame.
@@ -301,16 +316,18 @@ fn card_bg(selected: bool) -> gpui::Rgba {
 
 /// A drive's usage bar, `used` being the fraction in use.
 fn usage_bar(used: f32) -> gpui::Div {
+    let (track, outline) = theme::meter_track(theme::wash_strong());
     div()
         .h(usage_h())
         .w_full()
-        .rounded(theme::R_FULL)
-        .bg(theme::wash_strong())
+        .rounded(theme::r_full())
+        .bg(track)
+        .when_some(outline, |d, line| d.border_1().border_color(line))
         .child(
             div()
                 .h_full()
                 .w(gpui::relative(used.clamp(0., 1.)))
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
                 .bg(theme::usage_fill(used)),
         )
 }
@@ -352,6 +369,8 @@ pub(crate) enum HomeEvent {
     Reveal(PathBuf),
     /// Open the Recycle Bin page (listed here only while it is unpinned from the sidebar).
     OpenRecycle,
+    /// The Recycle Bin's node on the map: its page in a new tab, as every node opens.
+    OpenRecycleInNewTab,
     /// Right click on a card or a recent file, or (`by_key`) Shift+F10 on it: the workspace opens
     /// its menu.
     Menu {
@@ -506,6 +525,21 @@ pub(crate) struct HomePage {
     /// Where the favorite card under the ring was just moved with the keyboard, as screen
     /// readers are told it ("2 of 6", #836), until the ring moves.
     said: Option<String>,
+    /// The map's node under the pointer, by its key: the route from Home to it is drawn in ink.
+    map_hover: Option<String>,
+    /// The map's node being dragged, and where it is.
+    map_drag: Option<map_view::MapDrag>,
+    /// How wide and tall the map was last drawn, which the nodes are fitted into.
+    map_area: Rc<Cell<(f32, f32)>>,
+    /// How the map was last fitted into that.
+    map_fit: map::Fit,
+    /// The map as it was last drawn.
+    map_nodes: Vec<map::Node>,
+    /// "Link to…" was picked on this node (Home's is the empty path): the next node clicked is
+    /// linked to it.
+    map_linking: Option<PathBuf>,
+    /// Where the pointer is meanwhile, to draw the link being made to.
+    map_pointer: Option<Point<Pixels>>,
 }
 
 impl EventEmitter<HomeEvent> for HomePage {}
@@ -661,6 +695,13 @@ impl HomePage {
             drop_tab: None,
             cards_origin: None,
             said: None,
+            map_hover: None,
+            map_drag: None,
+            map_area: Rc::new(Cell::new((f32::from(page_max_w()), 0.))),
+            map_fit: map::Fit::default(),
+            map_nodes: Vec::new(),
+            map_linking: None,
+            map_pointer: None,
         };
         this.reload(cx);
         this
@@ -872,12 +913,23 @@ impl HomePage {
             .id(SharedString::from(format!("home-section {title}")))
             .a11y(gpui::Role::Heading, title.clone())
             .aria_level(2)
-            .pt(theme::s_24())
+            // The Grid skin rules its sections off: a hairline, then the label under it.
+            .map(|d| {
+                if theme::grid() {
+                    d.mt(theme::s_24())
+                        .pt(theme::s_8())
+                        .border_t_1()
+                        .border_color(theme::line())
+                } else {
+                    d.pt(theme::s_24())
+                }
+            })
             .pb(theme::s_8())
             .px(theme::s_4())
             .text_size(theme::fs_15())
             .font_weight(theme::FW_STRONG)
-            .child(title)
+            .map(theme::type_label)
+            .child(theme::label(title))
     }
 
     fn time_label(&self, used: SystemTime) -> String {
@@ -1482,7 +1534,7 @@ impl HomePage {
         match open {
             Some(Open::Event(event)) => cx.emit(event),
             Some(Open::File(path)) => self.open_file(path, cx),
-            None => {}
+            Some(Open::Nothing) | None => {}
         }
     }
 
@@ -1644,7 +1696,12 @@ impl HomePage {
         else {
             return;
         };
-        self.selected_card = Some(card_key(("home-drive", ix)));
+        // The Grid skin has the drive as a node of its map.
+        self.selected_card = Some(if theme::grid() {
+            map::node_key(root)
+        } else {
+            card_key(("home-drive", ix))
+        });
         self.selected_recent = None;
         self.reveal.set(true);
         cx.notify();
@@ -1777,7 +1834,9 @@ impl Render for HomePage {
             .read(cx)
             .settings
             .is_hidden(SidebarSection::Favorites);
-        let quick: Vec<AnyElement> = if favorites_hidden {
+        // The Grid skin draws the favorites and the drives as its node map instead of as cards.
+        let grid = theme::grid();
+        let quick: Vec<AnyElement> = if favorites_hidden || grid {
             Vec::new()
         } else {
             self.favorites
@@ -1793,9 +1852,11 @@ impl Render for HomePage {
             .read(cx)
             .settings
             .is_hidden(SidebarSection::Network);
+        let map = grid.then(|| self.render_map(cx));
         let places = Arc::clone(&self.places);
         let mut drives: Vec<AnyElement> = places
             .iter()
+            .filter(|_| !grid)
             .filter_map(|p| drive_card_space(p, network_hidden).map(|space| (p, space)))
             .enumerate()
             .map(|(ix, (p, space))| {
@@ -1826,7 +1887,7 @@ impl Render for HomePage {
                 .into_any_element()
             })
             .collect();
-        if !SettingsStore::global(cx).read(cx).settings.recycle_pinned {
+        if !grid && !SettingsStore::global(cx).read(cx).settings.recycle_pinned {
             let id = ("home-recycle", 0);
             let card = Self::place_card(
                 id,
@@ -1925,6 +1986,7 @@ impl Render for HomePage {
             .on_action(cx.listener(Self::home_open))
             .on_action(cx.listener(Self::home_menu))
             .on_action(cx.listener(Self::home_rename))
+            .on_action(cx.listener(Self::home_cancel))
             // Shift+Alt with the arrows moves a favorite card (#836); where it went is told.
             .on_action(cx.listener(|this, action: &crate::key_reorder::MoveEarlier, _, cx| {
                 this.move_card(action.into(), cx);
@@ -1945,40 +2007,74 @@ impl Render for HomePage {
                 this.move_card(action.into(), cx);
             }))
             .a11y_announce(|| self.said.clone())
-            .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .child(
+            .size_full();
+        // No heading: the path bar above the page already says "Home" (#479).
+        let sections = div()
+            .w_full()
+            .max_w(page_max_w())
+            .flex()
+            .flex_col()
+            .when(has_quick, |d| {
+                d.child(Self::section(t!("sidebar.favorites")))
+                    .child(cards(quick))
+            })
+            .when(!grid, |d| {
+                d.child(Self::section(t!("home.drives")))
+                    .child(cards(drives))
+            })
+            .when(has_net, |d| {
+                d.child(Self::section(t!("home.network"))).child(cards(net))
+            })
+            .when(show_recent, |d| {
+                d.child(Self::section(t!("home.recent")))
+                    .child(self.render_recent(cx))
+            });
+        let page = match map {
+            // The Grid skin: the map stays where it is, and what is under it scrolls by itself.
+            // In a short window the map gives way first, down to a height it is still of use at.
+            Some(map) => page
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .w_full()
+                        .min_h(theme::scaled_px(260.))
+                        .px(theme::s_32())
+                        .pt(theme::s_4())
+                        .flex()
+                        .justify_center()
+                        .child(map.w_full().max_w(page_max_w())),
+                )
+                .child(
+                    div()
+                        .id("home-list")
+                        .debug_selector(|| "home-list".to_owned())
+                        .flex_1()
+                        .min_h(theme::scaled_px(140.))
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .child(
+                            div()
+                                .w_full()
+                                .px(theme::s_32())
+                                .pb(theme::s_32())
+                                .flex()
+                                .justify_center()
+                                .child(sections),
+                        ),
+                ),
+            None => page.overflow_y_scroll().track_scroll(&self.scroll).child(
                 div()
-                    .w_full()
-                    .px(theme::s_32())
-                    // The first section's own top space is enough below the path bar.
-                    .pt(theme::s_4())
-                    .pb(theme::s_32())
-                    .flex()
-                    .justify_center()
-                    .child(
-                        div()
-                            .w_full()
-                            .max_w(page_max_w())
-                            .flex()
-                            .flex_col()
-                            // No heading: the path bar above the page already says "Home" (#479).
-                            .when(has_quick, |d| {
-                                d.child(Self::section(t!("sidebar.favorites")))
-                                    .child(cards(quick))
-                            })
-                            .child(Self::section(t!("home.drives")))
-                            .child(cards(drives))
-                            .when(has_net, |d| {
-                                d.child(Self::section(t!("home.network"))).child(cards(net))
-                            })
-                            .when(show_recent, |d| {
-                                d.child(Self::section(t!("home.recent")))
-                                    .child(self.render_recent(cx))
-                            }),
-                    ),
-            );
+                        .w_full()
+                        .px(theme::s_32())
+                        // The first section's own top space is enough below the path bar.
+                        .pt(theme::s_4())
+                        .pb(theme::s_32())
+                        .flex()
+                        .justify_center()
+                        .child(sections),
+            ),
+        };
         // The picked card is gone (a favorite removed, a drive unplugged): the ring goes back to
         // the first card, on the next frame.
         if self.focused

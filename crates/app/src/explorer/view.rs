@@ -22,7 +22,7 @@ use super::drop_policy::Role;
 use super::fold::RowLayout;
 use super::layout;
 use super::{DropPlace, TakesDrops as _};
-use super::{Explorer, ExplorerEvent, FocusOtherPane, GoBack, GoForward, ViewMode};
+use super::{Explorer, ExplorerEvent, FocusOtherPane, GoForward, ViewMode};
 use crate::a11y::A11yExt as _;
 use crate::theme::{self, UiFont as _};
 
@@ -684,7 +684,7 @@ impl Explorer {
             MouseButton::Navigate(NavigationDirection::Back),
             cx.listener(|this, _: &MouseUpEvent, w, cx| {
                 cx.stop_propagation();
-                this.go_back(&GoBack, w, cx);
+                this.mouse_back(w, cx);
             }),
         )
         .on_mouse_up(

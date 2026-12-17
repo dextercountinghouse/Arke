@@ -374,7 +374,7 @@ impl Properties {
             .debug_selector(|| "props-capacity".to_owned())
             .h(px(10.))
             .w_full()
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(theme::wash_strong())
             .overflow_hidden()
             .child(
@@ -383,7 +383,7 @@ impl Properties {
                     .debug_selector(|| "props-capacity-used".to_owned())
                     .h_full()
                     .w(relative(fraction))
-                    .rounded(theme::R_FULL)
+                    .rounded(theme::r_full())
                     .bg(theme::signal()),
             )
             .into_any_element();
@@ -607,7 +607,7 @@ impl Properties {
             .flex()
             .h(px(12.))
             .w_full()
-            .rounded(theme::R_FULL)
+            .rounded(theme::r_full())
             .bg(theme::wash_strong())
             .overflow_hidden();
         for (category, bytes) in &view.categories {
@@ -634,7 +634,7 @@ impl Properties {
                         div()
                             .size(theme::scaled_px(8.))
                             .flex_none()
-                            .rounded(theme::R_FULL)
+                            .rounded(theme::r_full())
                             .bg(category_color(*category)),
                     )
                     .child(
@@ -699,13 +699,13 @@ impl Properties {
                         div()
                             .h(px(3.))
                             .w_full()
-                            .rounded(theme::R_FULL)
+                            .rounded(theme::r_full())
                             .bg(theme::wash())
                             .child(
                                 div()
                                     .h_full()
                                     .w(relative(*bytes as f32 / biggest))
-                                    .rounded(theme::R_FULL)
+                                    .rounded(theme::r_full())
                                     .bg(theme::signal()),
                             ),
                     )
@@ -727,7 +727,7 @@ impl Properties {
             div()
                 .h(px(height))
                 .w(relative(width))
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
                 .bg(theme::wash())
         };
         let mut rows = vec![CardRow {
@@ -742,7 +742,7 @@ impl Properties {
                     div()
                         .h(px(12.))
                         .w_full()
-                        .rounded(theme::R_FULL)
+                        .rounded(theme::r_full())
                         .bg(theme::wash_strong()),
                 )
                 .child(

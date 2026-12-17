@@ -614,7 +614,7 @@ fn counts_text(blocks: &[Block]) -> String {
 fn tag_label(tag: String) -> Div {
     div()
         .px(theme::s_6())
-        .rounded(theme::R_FULL)
+        .rounded(theme::r_full())
         .bg(theme::signal_wash())
         .text_size(theme::fs_12())
         .child(tag)
@@ -661,7 +661,7 @@ fn try_button(media: &str) -> Option<AnyElement> {
 /// Card `i`'s picture: the whole card's background, or its top with the text under it.
 fn highlight_picture(i: usize, media: &Entity<CardMedia>, look: Look, cx: &App) -> Div {
     // Inside the card's border.
-    let round = theme::r_12() - gpui::px(1.);
+    let round = (theme::r_12() - gpui::px(1.)).max(gpui::px(0.));
     let el = div().debug_selector(move || format!("whats-new-media-{i}"));
     let (el, corners) = match look {
         Look::Under => (

@@ -403,7 +403,7 @@ fn button(
                 .top(theme::s_4())
                 .right(theme::s_4())
                 .size(theme::s_6())
-                .rounded(theme::R_FULL)
+                .rounded(theme::r_full())
                 .bg(if failed {
                     theme::danger()
                 } else {
@@ -609,7 +609,7 @@ fn job_row(ix: usize, mut row: Row, cx: &mut Context<Explorer>) -> AnyElement {
                             .a11y_progress(row.fraction)
                             .h(theme::s_4())
                             .w_full()
-                            .rounded(theme::R_FULL)
+                            .rounded(theme::r_full())
                             .bg(theme::line())
                             .overflow_hidden()
                             // Queued: an empty track, nothing is happening yet.
@@ -617,7 +617,7 @@ fn job_row(ix: usize, mut row: Row, cx: &mut Context<Explorer>) -> AnyElement {
                                 d.child(
                                     div()
                                         .h_full()
-                                        .rounded(theme::R_FULL)
+                                        .rounded(theme::r_full())
                                         // Paused: grey, standing still where it got to.
                                         .bg(if row.pause == Some(true) {
                                             theme::text_subtle()

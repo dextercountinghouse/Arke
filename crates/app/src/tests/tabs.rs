@@ -1921,6 +1921,93 @@ fn within_the_current_tab_back_stays_in_the_tab(cx: &mut TestAppContext) {
     );
 }
 
+/// A tab opened three folders deep, beside a first tab at `C:\a`. Returns the new tab's view.
+fn a_deep_second_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<Explorer> {
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "a", loaded(r"C:\a"));
+    open_tabs(ws, cx, &[r"C:\p\q\r"]);
+    cx.run_until_parked();
+    ws.update(cx, |ws, _| ws.active_view().clone())
+}
+
+fn deep_folders() -> Arc<FakeFs> {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    fs.insert_dir(r"C:\p", vec![dir("q")]);
+    fs.insert_dir(r"C:\p\q", vec![dir("r"), file("beside.txt", 1)]);
+    fs.insert_dir(r"C:\p\q\r", vec![file("inside.txt", 1)]);
+    fs
+}
+
+/// Mouse Back in a tab that has been nowhere else yet goes up a folder, where it used to return
+/// to the tab it was opened from. The folder left is selected, as after Up; Back again climbs
+/// on, and Forward comes back down the way it went.
+#[gpui::test]
+fn mouse_back_in_a_new_tab_goes_up_a_folder(cx: &mut TestAppContext) {
+    let (ws, cx) = setup_workspace(cx, deep_folders(), r"C:\a");
+    let tab = a_deep_second_tab(&ws, cx);
+    let at =
+        |cx: &mut VisualTestContext| tab.update(cx, |e, _| e.current_path().map(Path::to_path_buf));
+
+    mouse_step(cx, true);
+    wait_until(cx, &tab, "up to q", loaded(r"C:\p\q"));
+    assert_eq!(active(&ws, cx), 1, "the tab stays");
+    assert_eq!(tab.update(cx, |e, _| selected_names(e)), vec!["r"]);
+
+    mouse_step(cx, true);
+    wait_until(cx, &tab, "up to p", loaded(r"C:\p"));
+    assert_eq!(active(&ws, cx), 1);
+
+    mouse_step(cx, false);
+    wait_until(cx, &tab, "forward to q", loaded(r"C:\p\q"));
+    mouse_step(cx, false);
+    wait_until(cx, &tab, "forward to r", loaded(r"C:\p\q\r"));
+    assert_eq!(at(cx), Some(p(r"C:\p\q\r")));
+    assert_eq!(active(&ws, cx), 1);
+}
+
+/// The same with back and forward kept within the current tab, over the list, where the pane
+/// takes the button itself.
+#[gpui::test]
+fn mouse_back_in_a_new_tab_goes_up_within_the_tab_too(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, MouseUpEvent, NavigationDirection, point, px};
+    let (ws, cx) = setup_workspace(cx, deep_folders(), r"C:\a");
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.nav_scope = crate::settings::NavScope::WithinTab, cx);
+        });
+    });
+    let tab = a_deep_second_tab(&ws, cx);
+    let list = tab.update(cx, |e, _| e.list_bounds_for_test());
+    cx.simulate_event(MouseUpEvent {
+        button: MouseButton::Navigate(NavigationDirection::Back),
+        position: point(list.left() + px(40.), list.top() + px(10.)),
+        modifiers: Modifiers::none(),
+        click_count: 1,
+    });
+    cx.run_until_parked();
+    wait_until(cx, &tab, "up to q", loaded(r"C:\p\q"));
+    assert_eq!(active(&ws, cx), 1);
+    assert!(
+        tab.update(cx, |e, _| e.can_go(false)),
+        "Forward returns to r"
+    );
+}
+
+/// A tab with folders behind it is unchanged: mouse Back goes through them first.
+#[gpui::test]
+fn mouse_back_goes_through_the_tabs_own_history_first(cx: &mut TestAppContext) {
+    let (ws, cx) = setup_workspace(cx, deep_folders(), r"C:\a");
+    let tab = a_deep_second_tab(&ws, cx);
+    tab.update(cx, |e, cx| e.navigate(p(r"C:\a"), NavKind::New, cx));
+    wait_until(cx, &tab, "a", loaded(r"C:\a"));
+    cx.run_until_parked();
+
+    mouse_step(cx, true);
+    wait_until(cx, &tab, "back to r", loaded(r"C:\p\q\r"));
+    assert_eq!(active(&ws, cx), 1);
+}
+
 /// Folder keys on Home (#77): Home yields to the folder under it, in the same tab, and the key
 /// acts there.
 #[gpui::test]

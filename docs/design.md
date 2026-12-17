@@ -24,7 +24,7 @@ interface scale (`scaled_px`), and every color through the light and dark palett
 | Lines that must be seen: an outlined button, an unchecked check box | `line_strong` |
 | The list's and tree's keyboard cursor, a focused text box's edge | `signal_line` |
 | Accent: selection, primary buttons, a chosen option's check, links, progress | `signal`, with `on_signal` on it |
-| Destructive: a danger button, error text (always with an icon) | `danger`, `danger_surface` behind a warning box |
+| Destructive: a danger button, error text (always with an icon) | `danger` with `on_danger` on it, `danger_surface` behind a warning box |
 | Under the pointer | `wash` |
 | Pressed; the row the arrow keys are on; a toggle that is on | `wash_strong` |
 | Filled controls' states | `accent_hover`, `accent_pressed` (`danger_hover`, `danger_pressed`), `fill_disabled` with `text_on_disabled` |
@@ -83,6 +83,46 @@ is only for tiny marks beside other text (counts, sort numbers, an access key). 
 | Tooltips | `elev_tooltip` |
 | Toasts, corner cards, popovers, drag previews | `elev_float` |
 | Dialogs, flyouts, the palette, Quick Look | `elev_3` |
+
+### Skins
+
+The `skin` setting (Settings › Appearance › Interface style; `ARKE_SKIN=arke` or `grid` for one
+run) picks the look as a whole. A skin is decided in `theme.rs` alone: it swaps the palettes and
+overrides the shape tokens, and the pages and components ask for the same roles as before.
+
+| Token | Arke | Grid |
+| --- | --- | --- |
+| `frame`, `paper`, `card`, `overlay` | The frame, the sheet on it, and lighter layers above | One ground for all of them; a floating layer is set off by its outline |
+| `signal` | The accent | King's blue (#8FB0D8 dark, #3F6EA8 light), whatever accent Settings holds: the chosen control, a meter's fill, a selected row's tint |
+| `danger` | Red | Vermilion, for what deletes, what went wrong and a drive nearly full only |
+| `diff_unique` | Blue | Golden green: ahead (a file only this side has) |
+| `r_4`, `r_8`, `r_12`, `r_paper`, `r_row`, `r_photo` | Rounded | Square |
+| `elev_*` | Shadows | One hairline |
+| Mica, Acrylic, the tint, the accent | As set | Not used |
+| `line`, `line_strong` | Faint hairlines | `line` is the brand's hairline (#303135), for rules; `line_strong` the mid gray (#5F6168), for a control's outline |
+| `r_full` | Pills and round bars | Square |
+| The font | The system's, or the one picked in Settings | Geist Mono, bundled (`assets/fonts`), for the whole interface; the one picked in Settings still wins |
+| `label`, `type_label` (a heading, a column, a button, the status line) | As written, in the element's own size and weight | Capitals in Geist Mono, 11 px medium |
+| `here_fill`, `chosen_fill` with `chosen_text` (the current tab and favorite, a segment or a toggle that is on) | The control's own quiet fill | Solid King's blue, with the text and icons in the ground's color |
+
+A label names a part of the interface. Pass its text through `theme::label` and style it with
+`theme::type_label` after its own size and weight; a file's or a folder's name is never a label.
+Whatever sits on a chosen control takes `chosen_text` of its usual color, icons included: they
+don't inherit it. Selected files and the sidebar tree's current row are rows, not controls: a
+selected file takes the ground tinted with the accent, the tree's row the selection's gray.
+
+A radius worked out from another (`r_8() - s_2()`) is held at zero, since a square skin's is
+zero already.
+
+In the Grid skin Home draws the drives and the favorites as a node map instead of as cards
+(`home/map.rs` for what is on it and where, `home/map_view.rs` for the drawing): Home is a
+square of nine in ink, a place a square in the accent (a drive's the largest), a file a small
+gray square, a program a square in brackets in `diff_unique`, and a nearly full drive has a small
+`danger` square beside its free space. Links are `line_strong`; the route from Home to the node
+under the pointer or the keyboard is drawn in ink. A link the user drew between two nodes
+("Link to…" in a node's menu, then a click on the other node) is dashed, and in ink while either
+end is lit. A node opens in a new tab, so Home stays as it is. Sections there are ruled off with
+a `line` hairline above their label.
 
 ## Components
 

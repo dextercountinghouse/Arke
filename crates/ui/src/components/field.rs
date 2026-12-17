@@ -39,10 +39,8 @@ pub fn field(input: &Entity<TextInput>, window: &Window, cx: &App) -> Div {
 pub fn search_field(focused: bool, typed: bool) -> (Rgba, Rgba) {
     if focused {
         (theme::surface(), theme::signal_line())
-    } else if typed {
-        (theme::wash(), theme::line_strong())
     } else {
-        (theme::wash(), theme::clear())
+        theme::field_rest(typed)
     }
 }
 

@@ -506,7 +506,7 @@ fn layout_tile(
                 .path(view_icon(mode).path())
                 .size(theme::icon())
                 .text_color(if active {
-                    theme::text()
+                    theme::chosen_text(theme::text())
                 } else {
                     theme::text_subtle()
                 }),

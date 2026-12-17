@@ -54,6 +54,21 @@ impl<P: Copy + Eq> Timeline<P> {
         }
     }
 
+    /// Records a step `pane` took backwards with nothing of its own to undo (up a folder from
+    /// where a tab started). It waits right after the steps done, for forward to redo, and the
+    /// steps already ahead stay after it: going back never drops what forward leads to.
+    pub fn record_undone(&mut self, pane: P) {
+        self.steps.insert(self.done, Step::Nav(pane));
+        if self.steps.len() > MAX_STEPS {
+            if self.done > 0 {
+                self.steps.remove(0);
+                self.done -= 1;
+            } else {
+                self.steps.pop();
+            }
+        }
+    }
+
     fn push(&mut self, step: Step<P>) {
         self.steps.truncate(self.done);
         self.steps.push(step);
@@ -140,6 +155,44 @@ impl<P: Copy + Eq> Timeline<P> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Steps taken backwards wait ahead in the order forward redoes them, the latest first,
+    /// with what was ahead before after them and the steps behind untouched.
+    #[test]
+    fn a_step_taken_backwards_waits_ahead_with_the_rest() {
+        let mut t = Timeline::default();
+        t.record_switch('a', 'b');
+        t.record_nav('a');
+        assert_eq!(t.back(), Some(Step::Nav('a')));
+        t.record_undone('b');
+        t.record_undone('b');
+        assert_eq!(
+            t.ahead().copied().collect::<Vec<_>>(),
+            [Step::Nav('b'), Step::Nav('b'), Step::Nav('a')]
+        );
+        assert_eq!(t.forward(), Some(Step::Nav('b')));
+        assert_eq!(t.forward(), Some(Step::Nav('b')));
+        assert_eq!(t.back(), Some(Step::Nav('b')));
+        assert_eq!(t.back(), Some(Step::Nav('b')));
+        assert_eq!(t.back(), Some(Step::Switch { from: 'a', to: 'b' }));
+        assert_eq!(t.back(), None);
+    }
+
+    /// A full timeline stays at its limit: the oldest step done goes, or with none done the
+    /// one furthest ahead.
+    #[test]
+    fn a_step_taken_backwards_keeps_the_limit() {
+        let mut t = Timeline::default();
+        for _ in 0..MAX_STEPS {
+            t.record_nav('a');
+        }
+        t.record_undone('b');
+        assert_eq!((t.behind().count(), t.ahead().count()), (MAX_STEPS - 1, 1));
+        while t.back().is_some() {}
+        t.record_undone('b');
+        assert_eq!((t.behind().count(), t.ahead().count()), (0, MAX_STEPS));
+        assert_eq!(t.forward(), Some(Step::Nav('b')));
+    }
 
     #[test]
     fn back_undoes_the_latest_step_and_forward_redoes_it() {

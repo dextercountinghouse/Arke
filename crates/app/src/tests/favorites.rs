@@ -1616,3 +1616,165 @@ fn a_favorite_name_can_have_a_space(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// In the Grid skin Home draws the drives and the favorites as its node map, not as cards. A
+/// node's menu adds to the map; what was added can be taken off again; a node dragged stays
+/// where it is left; a click opens it.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn the_grid_skin_draws_home_as_a_node_map(cx: &mut TestAppContext) {
+    use crate::settings::Skin;
+    let (ws, cx) = window(cx);
+    change(cx, |st| {
+        st.favorites = Some(vec![p("a")]);
+        st.pin_hint_seen = true;
+        st.skin = Skin::Grid;
+    });
+    open_home(cx, false);
+    refresh(cx);
+    assert!(drawn(cx, "home-node-a"), "the favorite is a node");
+    assert!(drawn(cx, &format!("home-node-{}", t!("home.title"))));
+    assert!(!drawn(cx, "home-favorite a"), "and not a card");
+
+    let add = [
+        t!("home.map_add_folder").into_owned(),
+        t!("home.map_add_file").into_owned(),
+    ];
+    let remove = t!("home.map_remove").into_owned();
+    side_menus::right_click(cx, "home-node-a");
+    let rows = side_menus::labels(cx).expect("a node's menu");
+    assert!(add.iter().all(|row| rows.contains(row)), "{rows:?}");
+    assert!(
+        rows.contains(&t!("sidebar.remove_favorite").into_owned()),
+        "a favorite's own rows are there too: {rows:?}"
+    );
+    assert!(!rows.contains(&remove), "it wasn't added: {rows:?}");
+    cx.simulate_keystrokes("escape");
+    refresh(cx);
+    assert_eq!(side_menus::labels(cx), None);
+
+    // What the user added is a node too, and can be taken off again.
+    change(cx, |st| {
+        st.home_map
+            .add(PathBuf::from(r"C:\tools\run.exe"), Some(p("a")), false);
+    });
+    refresh(cx);
+    assert!(
+        drawn(cx, "home-node-run"),
+        "a program, without its extension"
+    );
+    side_menus::right_click(cx, "home-node-run");
+    let rows = side_menus::labels(cx).expect("an added node's menu");
+    assert!(add.iter().all(|row| rows.contains(row)), "{rows:?}");
+    side_menus::pick(cx, &remove);
+    refresh(cx);
+    assert!(current(cx).home_map.nodes.is_empty());
+    assert!(!drawn(cx, "home-node-run"));
+
+    // A node dragged stays where it is left.
+    let home_at = cx
+        .debug_bounds(Box::leak(
+            format!("home-node-{}", t!("home.title")).into_boxed_str(),
+        ))
+        .map(|b| b.center());
+    let from = bounds(cx, "home-node-a").center();
+    let to = from + point(px(48.), px(36.));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        from + point(px(20.), px(15.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    refresh(cx);
+    cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::none());
+    refresh(cx);
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    refresh(cx);
+    let key = crate::home::map::node_key(&p("a"));
+    assert!(
+        current(cx).home_map.spots.contains_key(&key),
+        "where it was left is kept"
+    );
+    let left_at = bounds(cx, "home-node-a").center();
+    assert!(!near(left_at.x, from.x) || !near(left_at.y, from.y));
+
+    // Home kept its place while that node was dragged, and is dragged itself: only then does
+    // it move.
+    let home = format!("home-node-{}", t!("home.title"));
+    let home_was = home_at.expect("Home is drawn");
+    let home_now = bounds(cx, &home).center();
+    assert!(near(home_now.x, home_was.x) && near(home_now.y, home_was.y));
+    let to = home_now + point(px(-60.), px(40.));
+    cx.simulate_mouse_down(home_now, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        home_now + point(px(-20.), px(15.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    refresh(cx);
+    cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::none());
+    refresh(cx);
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    refresh(cx);
+    let home_moved = bounds(cx, &home).center();
+    assert!(near(home_moved.x, to.x) && near(home_moved.y, to.y));
+
+    // The map is not in what scrolls under it.
+    let list = bounds(cx, "home-list");
+    assert!(bounds(cx, "home-map").bottom() <= list.top() + px(1.));
+
+    map_nodes_link_and_open_in_a_new_tab(&ws, cx);
+    change(cx, |st| st.skin = Skin::Arke);
+}
+
+/// The rest of [`the_grid_skin_draws_home_as_a_node_map`]: with the favorite `a` on the map, two
+/// nodes are linked and unlinked from their menus, and a click on a node opens it in a new tab.
+fn map_nodes_link_and_open_in_a_new_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    // "Link to…" in a node's menu, then a click on another node: the two are linked, and the
+    // click opens nothing. The link is then in both nodes' menus to take away.
+    let link = t!("home.map_link").into_owned();
+    let tabs = ws.update(cx, |ws, _| ws.tab_views().count());
+    side_menus::right_click(cx, "home-node-a");
+    side_menus::pick(cx, &link);
+    refresh(cx);
+    let home = format!("home-node-{}", t!("home.title"));
+    let at = bounds(cx, &home).center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    refresh(cx);
+    assert_eq!(current(cx).home_map.links, [[p("a"), PathBuf::new()]]);
+    assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), tabs);
+    let unlink = t!("home.map_unlink", name = t!("home.title")).into_owned();
+    side_menus::right_click(cx, "home-node-a");
+    let rows = side_menus::labels(cx).expect("a linked node's menu");
+    assert!(rows.contains(&link) && rows.contains(&unlink), "{rows:?}");
+    side_menus::pick(cx, &unlink);
+    refresh(cx);
+    assert!(current(cx).home_map.links.is_empty());
+    // A link being made is given up by a click beside the nodes.
+    side_menus::right_click(cx, "home-node-a");
+    side_menus::pick(cx, &link);
+    refresh(cx);
+    let beside = bounds(cx, "home-map").origin + point(px(6.), px(6.));
+    cx.simulate_mouse_down(beside, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(beside, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    refresh(cx);
+    let left_at = bounds(cx, "home-node-a").center();
+    cx.simulate_mouse_down(left_at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(left_at, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert!(
+        current(cx).home_map.links.is_empty(),
+        "that click opened it"
+    );
+
+    // A click opens it in a new tab, in front; Home stays in its own.
+    assert_eq!(ws.update(cx, |ws, _| ws.tab_views().count()), tabs + 1);
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "the favorite opens", loaded(r"C:\w\a"));
+}

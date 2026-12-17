@@ -1234,7 +1234,7 @@ fn segment(
                 .path(icon.path())
                 .size(theme::icon())
                 .text_color(if active {
-                    theme::text()
+                    theme::chosen_text(theme::text())
                 } else {
                     theme::text_subtle()
                 }),
